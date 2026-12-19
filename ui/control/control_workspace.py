@@ -418,24 +418,30 @@ class ControlWorkspace(QWidget):
         paused = state == "paused"
         manual_pending = self._manual_cycle_future is not None
         manual_running = manual_pending and not self._manual_cycle_future.done()
-        scheduled_pending = (
-            self._scheduler_session_pending
-            or bool(self._application.control_scheduler_future_pending)
+        scheduled_future_pending = bool(
+            self._application.control_scheduler_future_pending
+        )
+        scheduled_collect_pending = (
+            self._scheduler_session_pending and state in {"stopped", "failed"}
         )
         manual_current = manual_running and self._activation_is_current(
             self._manual_cycle_activation
         )
-        scheduler_current = scheduled_pending and self._activation_is_current(
-            self._scheduler_activation
+        scheduler_current = (
+            self._scheduler_activation is not None
+            and self._activation_is_current(self._scheduler_activation)
         )
-        busy = manual_pending or scheduled_pending
+        busy = manual_pending or scheduled_future_pending or scheduled_collect_pending
         self._scheduler_start_button.setEnabled(
             state in {"stopped", "failed"} and not busy
         )
         self._scheduler_pause_button.setEnabled(running and not manual_pending)
-        self._scheduler_resume_button.setEnabled(paused and not busy)
+        self._scheduler_resume_button.setEnabled(
+            paused and not manual_pending and not scheduled_future_pending
+        )
         self._scheduler_stop_button.setEnabled(
-            running or paused or state == "failed" or manual_current or scheduler_current
+            running or paused or state == "failed" or manual_current
+            or (scheduled_collect_pending and scheduler_current)
         )
         self._cycle_time_input.setEnabled(not (running or paused or busy))
         self._cycle_period_input.setEnabled(not (running or paused or busy))
