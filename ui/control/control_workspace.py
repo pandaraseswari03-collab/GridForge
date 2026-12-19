@@ -629,11 +629,14 @@ class ControlWorkspace(QWidget):
             self._refresh_scheduler_controls(state)
             return
         if not self._activation_is_current(self._scheduler_activation):
-            # The lifecycle transaction has already fenced the worker. Do not
-            # continue polling or present against a replacement project.
-            self._scheduler_timer.stop()
-            self._scheduler_session_pending = False
-            self._scheduler_activation = None
+            # The lifecycle transaction normally fences this state before the
+            # project changes. If a race reaches the UI first, request the
+            # Application-owned stop and keep polling until its Future is drained.
+            try:
+                self._application.stop_control_scheduler()
+            except (ApplicationError, RuntimeError, ValueError):
+                pass
+            self._scheduler_timer.start()
             self._refresh_scheduler_controls(self._application.control_scheduler_state)
             return
         try:
@@ -658,11 +661,8 @@ class ControlWorkspace(QWidget):
                 f"Periodic Control execution stopped: {type(exc).__name__}: {exc}"
             )
             return
-        if result is not None:
-            if self._activation_is_current(self._scheduler_activation):
-                self._present_cycle_result(result)
-            else:
-                self._reset_execution_presentation()
+        if result is not None and self._activation_is_current(self._scheduler_activation):
+            self._present_cycle_result(result)
 
 
     def _evaluate_cycle_feedback(self) -> None:
