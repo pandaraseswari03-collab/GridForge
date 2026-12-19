@@ -3206,3 +3206,7 @@ Corrected `ProjectClosed` event acceptance: the outgoing event is accepted only 
 
 ### Control scheduler pause/resume regression refinement — 2026-12-19
 Refined ControlWorkspace scheduler gating: an active paused scheduler remains resumable when no Future is awaiting collection, while a stopped outgoing scheduler session remains gated until its retained Future is drained. Added a regression source case. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
+
+
+### Stale scheduled-Future drain refinement — 2026-12-19
+The scheduler activation-race path now requests Application-owned cancellation and continues polling until the retained Future is collected; stale successful results are ignored without clearing replacement-project output. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
