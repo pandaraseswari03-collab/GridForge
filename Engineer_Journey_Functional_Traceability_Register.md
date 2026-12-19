@@ -3198,3 +3198,7 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 
 ### SH-06 follow-up — SLD event delivery activation provenance (2026-12-19)
 - SLDUpdateCoordinator now rejects queued project-owned SLD events unless payload project_id and activation_generation exactly match the live ProjectLifecycle. This applies before DraftChanged can mutate document-keyed draft projection caches and before model/presentation events can trigger canvas refresh. ProjectClosed is destructive only while no replacement project is active, preventing out-of-order close delivery from clearing the new project's SLD. Static source review only; SH-06 remains partial pending remaining event streams and GUI/project-transition acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### Control project-close and asynchronous execution fence — 2026-12-19
+Corrected `ProjectClosed` event acceptance: the outgoing event is accepted only when the live lifecycle has no active project; delayed close events are rejected while a replacement project is active. ControlWorkspace now invalidates manual/scheduled execution activation tokens on project reset while retaining Future handles until Application collection, suppressing stale success/error presentation and preserving the Application-owned cancellation/collection contract. Added regression source for close/reset, delayed close, manual and periodic stale futures. No tests/imports/compilation/CI/startup/runtime/GUI checks run.

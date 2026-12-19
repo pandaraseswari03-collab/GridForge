@@ -131,6 +131,13 @@ class ControlUpdateCoordinator:
         activation: tuple[str | None, int],
     ) -> bool:
         """Reject explicitly scoped events that belong to another activation."""
+        # ProjectClosed describes the outgoing activation. The lifecycle has
+        # already advanced its generation and cleared the active context before
+        # publishing this event, so its old project/generation metadata cannot
+        # equal the current no-project activation. A delayed close is harmless
+        # only while no replacement project is active.
+        if isinstance(event, ProjectClosed):
+            return activation[0] is None
         payload = getattr(event, "payload", {})
         if not hasattr(payload, "get"):
             return True
@@ -165,9 +172,6 @@ class ControlUpdateCoordinator:
             raise TypeError("event must be an ApplicationEvent")
         activation = self._capture_project_activation()
         if not self._event_matches_project_activation(event, activation):
-            return
-        # A delayed ProjectClosed event must not erase a newly activated project.
-        if isinstance(event, ProjectClosed) and activation[0] is not None:
             return
         self._history_refresh()
         self._state_refresh()
