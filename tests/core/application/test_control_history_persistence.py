@@ -11,7 +11,7 @@ from core.application.commands.control_commands import (
     MoveLadderRung, RemoveControlActionBinding, RemoveControlComponent,
     RemoveControlInterlock, RemoveDynamicControlAssociation, RemoveLadderRung,
     RemoveLogicDependency, SetControlSignalMapping, SetLadderRungEnabled,
-    UpdateControlComponent,
+    UpdateControlActionBinding, UpdateControlComponent,
 )
 from core.application.control_signal_mapping import (
     ControlSignalBinding, ControlSignalDestination, ControlSignalMapping,
@@ -68,7 +68,14 @@ def action_mapping():
 def add_action_contract(application):
     run(application, AddControlComponent(component_id="contact-001", component_type="normally_open_contact", rung_id="rung-001"))
     run(application, AddControlComponent(component_id="contact-002", component_type="normally_open_contact", rung_id="rung-001"))
-    run(application, AddControlInterlock(configuration={"interlock_id": "interlock-001", "required_inputs": ["contact-001"]}))
+    source = component(application, "contact-001")
+    run(application, AddControlInterlock(configuration={
+        "interlock_id": "interlock-001", "required_inputs": ["contact-001"],
+        "metadata": {
+            "source_component_id": source.component_id,
+            "source_component_instance_id": source.component_instance_id,
+        },
+    }))
     run(application, AddControlActionBinding(binding={
         "control_id": "binding-001", "source_component": "contact-001",
         "source_output": "OUT", "target_equipment_id": "BRK-001",
@@ -293,3 +300,127 @@ def test_rejected_commands_and_transaction_rollback_preserve_state_and_history()
     transaction.rollback()
     assert service.read().rungs == ()
     assert service.read().components == ()
+
+
+def test_action_binding_update_preserves_identity_and_supports_undo_redo():
+    application = app()
+    add_action_contract(application)
+    original = application.read_control().action_bindings[0]
+    original_identity = (
+        original.control_id,
+        original.source_component_id,
+        original.source_component_instance_id,
+    )
+    component_model = component(application, "contact-001")
+
+    run(application, UpdateControlActionBinding(
+        binding_id=original.control_id,
+        source_component_instance_id=component_model.component_instance_id,
+        changes={"reason": "Updated operator rationale"},
+    ))
+
+    updated = application.read_control().action_bindings[0]
+    assert (
+        updated.control_id,
+        updated.source_component_id,
+        updated.source_component_instance_id,
+    ) == original_identity
+    assert updated.reason == "Updated operator rationale"
+
+    assert application.undo_project().success is True
+    restored = application.read_control().action_bindings[0]
+    assert (
+        restored.control_id,
+        restored.source_component_id,
+        restored.source_component_instance_id,
+    ) == original_identity
+    assert restored.reason == original.reason
+
+    assert application.redo_project().success is True
+    redone = application.read_control().action_bindings[0]
+    assert (
+        redone.control_id,
+        redone.source_component_id,
+        redone.source_component_instance_id,
+    ) == original_identity
+    assert redone.reason == "Updated operator rationale"
+
+
+def test_action_binding_update_rejects_unknown_fields_without_mutation_or_history():
+    application = app()
+    add_action_contract(application)
+    original = application._control_service.configuration.action_bindings
+    before_count = undo_count(application)
+    component_model = component(application, "contact-001")
+
+    with pytest.raises(ExecutionError):
+        application.execute(UpdateControlActionBinding(
+            binding_id="binding-001",
+            source_component_instance_id=component_model.component_instance_id,
+            changes={"source_component": "contact-002"},
+        ))
+
+    assert application._control_service.configuration.action_bindings == original
+    assert undo_count(application) == before_count
+
+
+def test_action_binding_update_rejects_stale_component_incarnation_without_history_change():
+    application = app()
+    add_action_contract(application)
+    original = application._control_service.configuration.action_bindings
+    before_count = undo_count(application)
+
+    with pytest.raises(ExecutionError):
+        application.execute(UpdateControlActionBinding(
+            binding_id="binding-001",
+            source_component_instance_id="22222222-2222-4222-8222-222222222222",
+            changes={"reason": "Must not be applied to a replaced component"},
+        ))
+
+    assert application._control_service.configuration.action_bindings == original
+    assert undo_count(application) == before_count
+
+
+
+def test_action_binding_update_rejects_invalid_field_types_without_mutation_or_history():
+    application = app()
+    add_action_contract(application)
+    original = application._control_service.configuration.action_bindings
+    before_count = undo_count(application)
+    source = component(application, "contact-001")
+
+    with pytest.raises(ExecutionError):
+        application.execute(UpdateControlActionBinding(
+            binding_id="binding-001",
+            source_component_instance_id=source.component_instance_id,
+            changes={"target_equipment_id": 42},
+        ))
+
+    assert application._control_service.configuration.action_bindings == original
+    assert undo_count(application) == before_count
+
+
+def test_action_binding_update_rejects_interlock_owned_by_another_component():
+    application = app()
+    add_action_contract(application)
+    source = component(application, "contact-002")
+    run(application, AddControlInterlock(configuration={
+        "interlock_id": "foreign-interlock", "required_inputs": ["IN"],
+        "metadata": {
+            "source_component_id": source.component_id,
+            "source_component_instance_id": source.component_instance_id,
+        },
+    }))
+    original = application._control_service.configuration.action_bindings
+    before_count = undo_count(application)
+    binding_source = component(application, "contact-001")
+
+    with pytest.raises(ExecutionError):
+        application.execute(UpdateControlActionBinding(
+            binding_id="binding-001",
+            source_component_instance_id=binding_source.component_instance_id,
+            changes={"interlock_id": "foreign-interlock"},
+        ))
+
+    assert application._control_service.configuration.action_bindings == original
+    assert undo_count(application) == before_count
