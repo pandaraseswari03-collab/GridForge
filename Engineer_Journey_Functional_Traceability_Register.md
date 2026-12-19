@@ -3202,3 +3202,7 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 
 ### Control project-close and asynchronous execution fence — 2026-12-19
 Corrected `ProjectClosed` event acceptance: the outgoing event is accepted only when the live lifecycle has no active project; delayed close events are rejected while a replacement project is active. ControlWorkspace now invalidates manual/scheduled execution activation tokens on project reset while retaining Future handles until Application collection, suppressing stale success/error presentation and preserving the Application-owned cancellation/collection contract. Added regression source for close/reset, delayed close, manual and periodic stale futures. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
+
+
+### Control scheduler pause/resume regression refinement — 2026-12-19
+Refined ControlWorkspace scheduler gating: an active paused scheduler remains resumable when no Future is awaiting collection, while a stopped outgoing scheduler session remains gated until its retained Future is drained. Added a regression source case. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
