@@ -118,27 +118,63 @@ class WorkspaceRealizer:
         previous = self._realized_layout
         previous_workspace_id = self._realized_workspace_id
         previous_focused_area_id = self._focused_area_id
+        previous_maximized_area_id = getattr(self._editor_host, "maximized_area_id", None)
         previous_preferences = self.capture_workspace_preferences()
         try:
             self._realize_areas(layout, workspace_id=workspace_id, preferences=preferences, reset_preferences=reset_preferences)
-        except BaseException:
+        except BaseException as realization_error:
             if previous is not None and previous_workspace_id is not None:
                 try:
                     self._realize_areas(previous, workspace_id=previous_workspace_id, preferences=previous_preferences)
+                    if previous_focused_area_id is not None:
+                        self.focus_area(previous_focused_area_id)
+                    if previous_maximized_area_id is not None:
+                        maximize = getattr(self._editor_host, "set_area_maximized", None)
+                        if callable(maximize):
+                            maximize(previous_maximized_area_id, True)
                 except BaseException as restore_exc:
-                    self._realized_layout = previous
-                    self._realized_workspace_id = previous_workspace_id
-                    self._focused_area_id = previous_focused_area_id
-                    raise WorkspaceRealizationError(
-                        "Workspace realization failed and previous editor state could not be restored."
-                    ) from restore_exc
+                    deactivate_error: BaseException | None = None
+                    deactivate = getattr(self._editor_host, "deactivate", None)
+                    if callable(deactivate):
+                        try:
+                            deactivate()
+                        except BaseException as exc:
+                            deactivate_error = exc
+
+                    # The host no longer has a trustworthy realization. Never
+                    # advertise the previous layout as active after its restore
+                    # operation has failed.
+                    self._realized_layout = None
+                    self._realized_workspace_id = None
+                    self._focused_area_id = None
+                    error = WorkspaceRealizationError(
+                        "Workspace realization failed and previous editor state could not be restored; "
+                        "realization metadata was cleared."
+                    )
+                    if deactivate_error is not None:
+                        error.add_note(f"Editor-host deactivation also failed: {deactivate_error!r}")
+                    error.add_note(f"Original realization failure: {realization_error!r}")
+                    raise error from restore_exc
             else:
+                deactivate_error: BaseException | None = None
                 deactivate = getattr(self._editor_host, "deactivate", None)
                 if callable(deactivate):
-                    deactivate()
+                    try:
+                        deactivate()
+                    except BaseException as exc:
+                        deactivate_error = exc
+
+                # Clear stale metadata even if editor-host teardown itself fails.
                 self._realized_layout = None
                 self._realized_workspace_id = None
                 self._focused_area_id = None
+                if deactivate_error is not None:
+                    error = WorkspaceRealizationError(
+                        "Workspace realization failed and editor-host deactivation also failed; "
+                        "realization metadata was cleared."
+                    )
+                    error.add_note(f"Original realization failure: {realization_error!r}")
+                    raise error from deactivate_error
             raise
 
         self._realized_layout = layout
