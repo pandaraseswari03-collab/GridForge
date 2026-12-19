@@ -1069,3 +1069,13 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Added regression coverage for retrying only failed operations and updated the existing lifecycle failure expectations for aggregate errors.
 - **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. No imports, compilation, CI/workflows, startup, runtime or GUI checks were run. SH-06 remains PARTIAL pending runtime lifecycle acceptance.
 
+### Panda #1936 selective reconciliation — project/document lifecycle (2026-12-19)
+- PR #1936 is OPEN against root `main` (base SHA `46c5917915b0abf9a179cbfcffca4ee8cb922022`), whereas this contribution targets `ui-rebuild/engineering-workbench-foundation` (base SHA `2128347495d4e63b7b9935ecca79bf9f6f003462`). Its 31-file/98-commit branch is not copied wholesale or retargeted.
+- Re-audit confirmed the engineering-workbench base already contains explicit CANCEL handling before the clean-state fast path, the SLD asynchronous Future/UI-thread completion bridge, manager-owned dirty-state preservation in DocumentManager.replace(), inactive logical document/view preservation, and WorkspaceController realization/commit rollback.
+- Found and corrected two remaining gaps:
+  1. ProjectWorkspaceApplicationAdapter.replace_document() unconditionally redirected Application.presentation and its bridge when replacing an inactive document. It now does so only for the active document and restores presentation ownership only when it changed it. Regression source added.
+  2. WorkspaceRealizer.realize() retained stale previous realization metadata after candidate and rollback failure; failed initial host deactivation could also bypass clearing. It now clears metadata after failed restoration/deactivation, attempts host deactivation independently, and restores focus/maximization after successful rollback. Two regression tests added.
+- PR #1936's proposed GF-MASTER-0123 and GF-MASTER-0124 conflict with identifiers already assigned on the engineering-workbench base (Control diagnostic navigation and CTL-11 cancellation architecture). Those rows were not imported. New findings are GF-MASTER-0125 and GF-MASTER-0126.
+- Master CSV integrity was checked by the Master ID column: 124 unique IDs before the two new findings; 126 unique IDs afterward, 0 duplicates, highest GF-MASTER-0126. Metadata count was corrected.
+- **Disposition:** source corrections are REMEDIATED — VERIFICATION DEFERRED. Tests authored but not run. No imports, compilation, CI/workflows, startup, runtime or GUI checks. SH-06 remains PARTIAL.
+
