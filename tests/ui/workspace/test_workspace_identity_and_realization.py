@@ -5,7 +5,7 @@ from ui.workspace.workspace_controller import WorkspaceController
 from ui.workspace.workspace_definition import WorkspaceDefinition
 from ui.workspace.workspace_layout import WorkspaceLayout
 from ui.workspace.workspace_manager import WorkspaceManager
-from ui.workspace.workspace_realizer import WorkspaceRealizer
+from ui.workspace.workspace_realizer import WorkspaceRealizationError, WorkspaceRealizer
 
 
 class _Host:
@@ -103,3 +103,55 @@ def test_focus_area_context_retains_workspace_and_discipline():
     assert context.editor.editor_type == "control"
     assert context.region.region_id == "canvas"
     assert context.engineering.discipline == "control"
+
+def test_failed_restore_clears_untrustworthy_realization_metadata():
+    host = _Host()
+    manager = WorkspaceManager(
+        {"sld": _workspace("sld"), "control": _workspace("control")},
+        default_workspace_id="sld",
+    )
+    realizer = WorkspaceRealizer(editor_host=host)
+    controller = WorkspaceController(manager=manager, realizer=realizer)
+    controller.activate("sld")
+
+    # Fail the candidate activation and the attempt to restore the old editor.
+    host.fail_editor_ids.update({"control-editor", "sld-editor"})
+    try:
+        controller.activate("control")
+    except WorkspaceRealizationError:
+        pass
+    else:
+        raise AssertionError("workspace switch should fail when candidate and rollback both fail")
+
+    assert controller.active_workspace_id == "sld"
+    assert controller.state.workspace_id == "sld"
+    assert realizer.realized_layout is None
+    assert realizer.realized_workspace_id is None
+    assert realizer.focused_area_id is None
+    assert host.deactivated == 1
+
+
+def test_failed_initial_realization_clears_metadata_even_if_host_deactivation_fails():
+    class FailingDeactivateHost(_Host):
+        def deactivate(self):
+            self.deactivated += 1
+            raise RuntimeError("host deactivation failed")
+
+    host = FailingDeactivateHost()
+    manager = WorkspaceManager({"sld": _workspace("sld")}, default_workspace_id="sld")
+    realizer = WorkspaceRealizer(editor_host=host)
+    controller = WorkspaceController(manager=manager, realizer=realizer)
+    host.fail_editor_ids.add("sld-editor")
+
+    try:
+        controller.activate("sld")
+    except WorkspaceRealizationError:
+        pass
+    else:
+        raise AssertionError("initial realization should fail")
+
+    assert realizer.realized_layout is None
+    assert realizer.realized_workspace_id is None
+    assert realizer.focused_area_id is None
+    assert host.deactivated == 1
+
