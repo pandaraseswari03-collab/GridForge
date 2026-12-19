@@ -22981,3 +22981,5 @@ Updated `ui/events/sld_update_coordinator.py`. Before processing a project-owned
 [2026-12-19] Control project-transition lifecycle — Fixed the `ProjectClosed` provenance check to accept the outgoing-project event only when no replacement project is active. Added ControlWorkspace activation fencing for pending manual/periodic cycles: keep Application Future handles until collection, but suppress stale results/errors after project activation changes. Added regression source for close reset, delayed close, and stale manual/periodic outcomes. Tests and runtime remain unverified.
 
 [2026-12-19] Control scheduler pause/resume refinement — Kept the paused active scheduler resumable when no Future is pending; stale stopped sessions remain gated until their retained Future is collected. Added authored UI regression. No tests or runtime checks run.
+
+[2026-12-19] Stale scheduled-Future drain refinement — On an activation mismatch, request the Application-owned non-blocking stop and retain the poll loop until Future collection; suppress stale successful scheduled results without clearing the replacement project's report. Tests not executed.
