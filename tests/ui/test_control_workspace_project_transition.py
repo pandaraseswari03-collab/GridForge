@@ -141,3 +141,37 @@ def test_stale_periodic_cycle_failure_is_collected_without_overwriting_new_proje
     assert workspace._status.messages == []
     assert workspace._execution_report.messages == []
     assert timer.stopped == 1
+
+
+class _Control:
+    def __init__(self):
+        self.enabled = None
+
+    def setEnabled(self, enabled):
+        self.enabled = enabled
+
+
+def test_paused_scheduler_remains_resumable_while_project_scope_is_current():
+    workspace = SimpleNamespace(
+        _manual_cycle_future=None,
+        _manual_cycle_activation=None,
+        _scheduler_activation=("project-current", 8),
+        _scheduler_session_pending=True,
+        _application=SimpleNamespace(control_scheduler_future_pending=False),
+        _activation_is_current=lambda activation: activation == ("project-current", 8),
+        _scheduler_start_button=_Control(),
+        _scheduler_pause_button=_Control(),
+        _scheduler_resume_button=_Control(),
+        _scheduler_stop_button=_Control(),
+        _cycle_time_input=_Control(),
+        _cycle_period_input=_Control(),
+    )
+
+    ControlWorkspace._refresh_scheduler_controls(workspace, "paused")
+
+    assert workspace._scheduler_start_button.enabled is False
+    assert workspace._scheduler_pause_button.enabled is False
+    assert workspace._scheduler_resume_button.enabled is True
+    assert workspace._scheduler_stop_button.enabled is True
+    assert workspace._cycle_time_input.enabled is False
+    assert workspace._cycle_period_input.enabled is False
