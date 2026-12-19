@@ -980,3 +980,7 @@ Static re-audit found two project-boundary defects. First, `ControlUpdateCoordin
 
 ### Control scheduler pause/resume regression refinement — 2026-12-19
 The pending-future control-state calculation was refined so an active paused scheduler remains resumable when no worker Future is pending. Project-transition stale-collection state blocks restart only after the Application has stopped the outgoing scheduler; it does not conflate an active paused session with a stale Future. Added an authored UI regression for the paused/resumable state. No tests executed.
+
+
+### Stale scheduled-Future drain refinement — 2026-12-19
+A final source review tightened the scheduler race path: if the workspace observes an activation mismatch while the Application still reports a running scheduler, it now requests the Application-owned non-blocking stop and keeps polling until the Future is collected. A stale successful scheduled result is silently discarded; it no longer clears execution output belonging to the replacement project. Tests remain unexecuted.
