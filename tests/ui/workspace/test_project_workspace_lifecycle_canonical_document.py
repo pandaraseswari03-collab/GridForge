@@ -1,8 +1,12 @@
+from types import SimpleNamespace
+
 from core.application import Application
 from core.application.bootstrap import create_application
 from core.network.network import Network
 from core.application.project import ProjectContext
 from ui.sld.sld_document import SLDDocument
+from ui.workspace.project import Project
+from ui.workspace.view_manager import ViewRecord
 from ui.workspace.project_workspace import ProjectWorkspaceLifecycle
 from ui.workspace.project_workspace_adapter import ProjectWorkspaceApplicationAdapter
 from ui.workspace.workspace_controller import WorkspaceController
@@ -84,3 +88,48 @@ def test_collection_deserializer_uses_configured_symbol_presentation_factory(mon
 
     assert captured["factory"] is factory
     assert restored.active_document.document_id == "restored-sld"
+
+def test_adapter_replacing_inactive_document_does_not_switch_application_presentation():
+    lifecycle = ProjectWorkspaceLifecycle(_WorkspaceControllerStub())
+    active = SLDDocument("active-document", project_id="project-1", name="Active")
+    inactive = SLDDocument("inactive-document", project_id="project-1", name="Inactive")
+    lifecycle.new_project(
+        Project(project_id="project-1", name="GridForge Project"),
+        document=active,
+    )
+    lifecycle.add_view(ViewRecord("active-view", active.document_id))
+    lifecycle.create_document(
+        "sld",
+        name="Inactive",
+        document_id=inactive.document_id,
+        factory=lambda *_: inactive,
+    )
+
+    application_calls = []
+    bridge_calls = []
+    adapter = object.__new__(ProjectWorkspaceApplicationAdapter)
+    adapter._lifecycle = lifecycle
+    adapter._application = SimpleNamespace(
+        activate_presentation=lambda document: application_calls.append(document)
+    )
+    adapter._document_transition_guard = None
+    adapter._presentation_activation_bridge = lambda document: bridge_calls.append(document)
+    adapter._document_collection_dirty = False
+    adapter._publish = lambda *args: None
+    adapter._recover_independently = lambda *args, **kwargs: None
+    adapter._restore_interaction_after_failure = lambda *args, **kwargs: None
+
+    replacement = SLDDocument(
+        "inactive-document",
+        project_id="project-1",
+        name="Inactive replacement",
+    )
+    adapter.replace_document(replacement)
+
+    assert lifecycle.documents.get("inactive-document") is replacement
+    assert lifecycle.document is active
+    assert lifecycle.active_view is not None
+    assert lifecycle.active_view.view_id == "active-view"
+    assert application_calls == []
+    assert bridge_calls == []
+
