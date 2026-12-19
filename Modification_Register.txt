@@ -23220,3 +23220,30 @@ Date: 2026-12-19
   startup, runtime and GUI checks were not run. SH-06 remains PARTIAL.
 ======================================================================
 
+======================================================================
+GridForge V2 — Panda #1936 selective project/document lifecycle reconciliation
+Date: 2026-12-19
+- PR #1936 remains open against root main. Its branch is not copied wholesale
+  into the engineering-workbench branch because the target/base differs and
+  the PR includes 98 commits and 31 changed paths.
+- Existing engineering-workbench corrections reverified: explicit CANCEL
+  precedes the clean-state fast path; SLD async Future completion is bridged
+  to the UI thread; DocumentManager.replace preserves dirty state; logical
+  inactive-document/view identity is preserved; WorkspaceController has
+  realization/commit rollback.
+- Corrected ProjectWorkspaceApplicationAdapter.replace_document so an
+  inactive document replacement does not redirect Application.presentation
+  or the presentation bridge. Added focused regression source.
+- Corrected WorkspaceRealizer rollback so failed restoration/deactivation
+  cannot leave stale realization metadata advertised as active. It restores
+  focus/maximization after successful rollback and independently attempts
+  editor-host deactivation. Added two regression tests.
+- Rejected PR #1936's GF-MASTER-0123/0124 register assignments because those
+  IDs already identify Control diagnostic navigation and CTL-11 cancellation
+  architecture on this base. Added GF-MASTER-0125/0126 instead.
+- Corrected stale register metadata: canonical CSV has 124 unique IDs before
+  this correction and 126 afterward, with no duplicate IDs.
+- Source/test fetch-back only. Tests, imports, compilation, CI/workflows,
+  startup, runtime and GUI checks were not run. SH-06 remains PARTIAL.
+======================================================================
+
