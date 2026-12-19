@@ -2022,3 +2022,36 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 | GF-MASTER-0124 | A running Control cycle executes synchronously on the UI thread under the Application execution lock; Stop rejects in-flight cycles and synchronous event subscribers call Qt projections directly | HIGH | OPEN — ARCHITECTURE REQUIRED | `Application.poll_control_scheduler()` synchronously calls `execute_control_cycle()`; `stop_control_scheduler()` raises while a cycle is in flight; `LogicEngine.evaluate()` / `ControlEngine.evaluate()` lack cancellation checkpoints; `ApplicationEventBus.publish()` synchronously invokes `ControlUpdateCoordinator.refresh()`, which directly refreshes Qt canvas/UI. Implement cancellation-aware execution with a queued UI event/projection boundary while preserving atomic evaluate-to-dispatch and project fencing. |
 
 **Disposition:** CTL-11 remains PARTIAL and is the next implementation priority. No unsafe worker-thread shortcut was introduced. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Finding remains open; no issue was closed.
+
+## 2026-12-19 — Selective Panda #1936 workspace lifecycle reconciliation
+
+**Contribution target:** root engineering-workbench branch through PR #1940. Panda #1936 remains a separate open PR against root `main`; its 31-file/98-commit branch is not copied wholesale into the engineering-workbench line.
+
+### Existing corrections already present on the engineering-workbench base
+- `Application._prepare_project_transition()` already rejects explicit CANCEL before the clean-project fast path.
+- The visible SLD Commit Network action already submits `commit_draft_network_async()` and completes through `complete_async_commit()` on the UI thread.
+- `DocumentManager.replace()` already replaces in place and preserves manager-owned dirty reasons.
+- `ProjectWorkspaceLifecycle` already keeps inactive document replacement from stealing the active logical document/view and includes transition rollback state.
+- `WorkspaceController` already uses a realization/commit rollback boundary.
+
+These changes were re-audited and not duplicated.
+
+### GF-MASTER-0125 — CORRECTED — VERIFICATION DEFERRED
+`ProjectWorkspaceApplicationAdapter.replace_document()` unconditionally called `Application.activate_presentation(replacement)` and the presentation bridge even when the replaced document was inactive. This contradicted the lifecycle's active-document/view preservation and could redirect the authoritative SLD presentation to a background tab.
+
+Correction: capture whether the replacement identity is the active document; only update Application presentation and the bridge for an active replacement. Failure rollback restores those presentation owners only when this operation had changed them.
+
+Regression source: `test_adapter_replacing_inactive_document_does_not_switch_application_presentation`.
+
+### GF-MASTER-0126 — CORRECTED — VERIFICATION DEFERRED
+When both candidate workspace realization and restoration of the prior editor failed, `WorkspaceRealizer.realize()` retained the previous layout/workspace/focus metadata even though the editor host no longer had a trustworthy realization. On initial realization, an exception from host deactivation could also bypass clearing that metadata.
+
+Correction: restore prior focus/maximization when rollback succeeds; when restoration fails, independently attempt editor-host deactivation and clear all realization metadata regardless of deactivation outcome. Preserve both original and rollback/deactivation failures as diagnostic context.
+
+Regression source: `test_failed_restore_clears_untrustworthy_realization_metadata` and `test_failed_initial_realization_clears_metadata_even_if_host_deactivation_fails`.
+
+### PR #1936 register reconciliation warning
+Panda #1936 assigns GF-MASTER-0123 and GF-MASTER-0124 to document-replacement dirty-state and SLD async completion. Those IDs are already assigned on the engineering-workbench base to Control diagnostic navigation and the CTL-11 cancellation architecture gap. The PR's register additions are therefore not imported. The current canonical CSV is checked and new findings use GF-MASTER-0125 and GF-MASTER-0126 instead.
+
+**Verification boundary:** source/test fetch-back only. Tests were authored but not run. No imports, compilation, CI/workflows, application startup, runtime or GUI checks were run.
+
