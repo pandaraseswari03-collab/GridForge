@@ -98,3 +98,54 @@ or hardware validation were run.
 ## Packaging and startup verification
 
 The installed distribution includes the `plugins*` package namespace in addition to `core*` and `ui*`. The startup verification inventory includes engineering plugin source files and passes the composition root's host/dashboard lifecycle handles into teardown. The current PR's last observed workflow run failed during `import main` because the installed package omitted the `plugins` namespace; the packaging correction is committed, but its outcome remains pending the next automatic workflow run.
+
+
+## Isolated worker execution — issue #836 (initial implementation)
+
+Untrusted compute extensions must not be activated with `EngineeringPluginHost`.
+That host deliberately passes a live Application reference and remains restricted
+to reviewed/trusted in-process plugins.
+
+The new `IsolatedPluginContainer` runs an explicitly configured no-argument
+plugin class in a separate spawned process. The child receives only a JSON
+configuration object and JSON request payloads; it has no Application, Core,
+Qt, or service references. The plugin implements `handle(payload: dict) -> dict`
+and may optionally implement `initialize(config)` and `shutdown()`.
+
+IPC uses bounded UTF-8 JSON bytes (not pickle), a protocol version, request IDs,
+strict object envelopes, response-size ceilings, startup/request deadlines and
+forced process termination after a timeout. POSIX workers apply best-effort CPU,
+address-space, open-file and core-dump resource limits before importing the
+plugin. Resource enforcement is platform-dependent; Windows does not receive
+equivalent Job Object limits from this implementation.
+
+**Security limitation:** a child process is not by itself a hostile-code
+sandbox. This implementation does not disable network access, restrict the
+filesystem, prevent native-code escape, or establish a separate OS identity.
+Do not advertise it as secure execution for malicious plugins. Before enabling
+untrusted third-party code in production, launch workers under an external
+OS/container policy (dedicated low-privilege identity, filesystem allowlist,
+network namespace/egress denial, process/memory/CPU limits and lifecycle
+supervision). Issue #836 therefore remains PARTIAL pending that enforcement,
+Application-owned telemetry integration, and acceptance review.
+
+Example:
+
+```python
+from core.plugin_sdk import IsolatedPluginContainer, PluginContainerSpec
+
+spec = PluginContainerSpec(
+    plugin_id="example.compute",
+    module_name="third_party.example_plugin",
+    class_name="ComputePlugin",
+    config={"mode": "matrix"},
+    request_timeout_seconds=3.0,
+)
+with IsolatedPluginContainer(spec) as worker:
+    result = worker.invoke({"operation": "matrix_injection", "values": [1, 2, 3]})
+```
+
+The container is an explicit headless execution adapter, not a replacement
+PluginManager, registry, scheduler, event bus or study/result owner. A caller
+must adapt its JSON result through the canonical Application command/service
+boundary before any engineering state can change.

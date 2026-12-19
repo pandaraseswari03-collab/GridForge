@@ -1001,3 +1001,24 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Selective source-only port. PR #1935's additional editor-host/workspace-realization changes were not imported: the branch is 2,812 commits behind the canonical #1696 head and those changes require a separate current-base reconciliation. No tests/imports/compilation/CI/workflows/startup/runtime/GUI checks run.
 
 **2026-12-19 editor-host activation reconciliation:** `ui/editors/common/editor_host.py` now validates and prepares a candidate editor before deactivating the current editor; outgoing maximized presentation is restored before Area/editor/workspace change; failed outgoing teardown clears host identity rather than advertising a partially released editor; explicit deactivation clears identity/maximize metadata even when teardown fails; maximize state is published only after the editor presentation callback succeeds. This is source-only integration from Panda PR #1935, manually reconciled against canonical #1696 while retaining canonical project-scoped cleanup ownership. Independent workspace lifecycle/realizer changes remain excluded pending a current-base, file-by-file reconciliation. SH-03/SH-06 remain PARTIAL; no tests or runtime/GUI acceptance claimed.
+
+
+## Plugin security follow-up — issue #836 (2026-12-19)
+
+- **PARTIAL source implementation:** `core/plugin_sdk/isolated_container.py`
+  introduces an explicit spawned worker process, bounded versioned JSON-byte
+  IPC (no pickle payloads), request correlation, strict JSON object contracts,
+  startup/invocation deadlines, forced termination, and best-effort POSIX
+  CPU/address-space/open-file/core-dump limits.
+- Worker plugins receive configuration and request data only. No Application,
+  Core entity, Qt object, or live service handle crosses the process boundary.
+  Existing trusted `EngineeringPluginHost` and UI `PluginManager` are not
+  repurposed or replaced.
+- **Not yet a hostile-code security sandbox:** filesystem and network access
+  remain those of the host OS identity; POSIX limits are best-effort and Windows
+  Job Object enforcement is absent. External OS/container policy, dedicated
+  low-privilege identity, network egress denial, filesystem allowlisting,
+  Application telemetry integration and acceptance review remain open.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks
+  were run. Issue #836 remains OPEN; do not claim production-safe untrusted
+  plugin execution.

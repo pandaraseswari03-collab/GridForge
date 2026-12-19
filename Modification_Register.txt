@@ -23002,3 +23002,22 @@ Updated `core/application/application.py` from Panda PR #1935. `_prepare_project
 
 [2026-12-19 — SH-06 event-message activation provenance hardening]
 Updated `ui/projection/application_event_messages.py`. Active activation generation providers are now accepted only as positive, non-boolean integers; event generation metadata is rejected when malformed instead of being coerced from strings, floats or booleans. ProjectLoaded now requires explicit project_id and activation_generation and both must exactly match the live ProjectLifecycle before event history/diagnostic targets are cleared and rebound. A missing live generation fails closed. This prevents legacy or delayed unscoped ProjectLoaded notifications and coercible malformed generations from resetting Messages/Diagnostics for a different activation. Updated `audit/WORKBENCH_REMAINING_TASK_REGISTER.md`. Static source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-06 remains PARTIAL pending remaining producer/consumer and async completion audit, document-switch acceptance and GUI verification.
+
+
+[2026-12-19 — #836 isolated plugin worker execution (partial)]
+Added `core/plugin_sdk/isolated_container.py` and exported its public contracts
+from `core/plugin_sdk/__init__.py`. The explicit worker supervisor starts a
+spawned child process, passes configuration and requests only as bounded JSON
+bytes (never pickle payloads), validates protocol envelopes/request IDs, applies
+startup and request deadlines, terminates unresponsive/crashed workers, and
+applies best-effort POSIX CPU/address-space/open-file/core-dump limits before
+plugin import. The worker receives no Application, Core, Qt or live service
+object; its plugin contract is optional `initialize(config)`, required
+`handle(payload) -> dict`, and optional `shutdown()`. Existing trusted
+`EngineeringPluginHost` and UI `PluginManager` lifecycle paths are unchanged.
+Security boundary explicitly remains partial: process isolation alone does not
+deny network/filesystem access or provide a hardened hostile-code sandbox;
+external OS/container enforcement, Windows Job Object limits, Application-owned
+telemetry integration and acceptance review remain outstanding. No tests,
+imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks
+were run. Issue #836 remains open.
