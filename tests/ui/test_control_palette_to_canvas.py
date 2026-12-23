@@ -62,3 +62,23 @@ def test_timer_and_latch_semantic_previews_preserve_variant_identity(qapp):
         canvas.create_semantic_preview(component_type)
         assert canvas._preview_item is not None
         assert canvas._preview_item.component_type == component_type
+
+
+
+def test_semantic_preview_fails_closed_for_unknown_and_non_palette_capabilities():
+    canvas = ControlCanvas()
+
+    assert canvas.create_semantic_preview("unknown_control_component") is False
+    assert canvas._preview_item is None
+
+    assert canvas.create_semantic_preview("timer") is False
+    assert canvas._preview_item is None
+
+
+def test_semantic_preview_uses_capability_presentation_for_concrete_variants():
+    canvas = ControlCanvas()
+
+    for component_type in ("ton_timer", "tof_timer", "tp_timer", "sr_latch", "rs_latch"):
+        assert canvas.create_semantic_preview(component_type) is True
+        assert canvas._preview_item is not None
+        assert canvas._preview_item.component_type == component_type
