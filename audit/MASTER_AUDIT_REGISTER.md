@@ -2169,3 +2169,11 @@ Panda's original identifiers are retained as aliases in the metadata rows; canon
 **Correction:** the coordinator now supports `auto_bind_selection=False` and an explicit `bind_selection_manager()`. `CanvasComposer` creates it without external acquisition, immediately registers `dispose()` on the existing reverse-order cleanup stack, and only then binds the SelectionManager and attaches Application read models. The default constructor remains automatic for standalone callers.
 
 **Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. Acceptance must inject selection-bind and Application-attach/read failures and verify rollback leaves no retained callback. SH-12 remains PARTIAL pending the remaining lifecycle audit and acceptance.
+
+## 2026-12-23 — GF-MASTER-0143: Protection ProjectClosed delivery provenance
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** `ProtectionWorkspace` treated `ProjectClosed` as an unscoped exception at its final UI mutation boundary. A direct owner-thread delivery therefore bypassed the queued activation envelope and could clear a project that had already been reopened. The worker-queued path had the inverse defect: it compared the event's outgoing activation generation N with the projectless lifecycle generation N+1 and rejected the legitimate close.
+
+**Correction:** both direct and queued paths now accept `ProjectClosed` only when the lifecycle is exactly `NO_PROJECT`, has no active context, and its activation generation is exactly one greater than the event's outgoing activation generation. The event must also carry a non-empty outgoing project ID and a valid positive generation. Other Application events retain exact project/generation matching.
+
+**Regression source:** delayed close after a newer project activation is ignored; the immediate preceding activation's queued close is accepted and clears Protection state. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending lifecycle acceptance.
