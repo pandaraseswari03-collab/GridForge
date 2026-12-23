@@ -23839,3 +23839,9 @@ Date: 2026-12-23
 
 
 [2026-12-23] SH-12 project-scoped solver disposal — `Application._run_project_transition_locked()` now records a pending outgoing solver disposal obligation before closing `MultiPluginSolverOrchestrator`. Failed close/re-arm retains the obligation. Before any subsequent project activation, Application retries orchestrator close and only re-arms `SimulationSessionService` after all retained solver instances have been released; failed retry blocks activation. Recorded as GF-MASTER-0135. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks run. SH-12 remains PARTIAL pending audit of other project-scoped services/subscriptions and lifecycle acceptance.
+
+### 2026-12-23 — CTL-04 follow-up: fail-closed semantic preview capability gate
+- Reconciled against canonical #1696 head `886213bbb1061ee49efec7217a5e3672e86cff52`. The persisted canvas projection already enforced canonical capability and dedicated presentation checks, but transient placement/move preview still used `_ITEM_TYPES.get(component_type, ControlLogicItem)`, allowing an unknown or non-palette component to receive a generic preview.
+- `ControlCanvas.create_semantic_preview()` now returns a success flag and requires a canonical capability that is palette-available, executable and persistable, then resolves only its declared `presentation_key`; unknown presentation keys fail closed.
+- Ladder placement and move preview stop with explicit status feedback when preview creation is rejected. Added source regression coverage for unknown types, the non-palette generic timer, and concrete TON/TOF/TP/SR/RS variant identity.
+- CTL-04 remains IMPLEMENTED — UNACCEPTED. Static fetch-back and commit comparison only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks were run.
