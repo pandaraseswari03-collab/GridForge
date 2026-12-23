@@ -53,3 +53,19 @@ def test_disconnect_keeps_independent_explicit_execution_dependency():
     assert engine.explicit_dependencies()
     assert engine.explicit_dependencies()[0].source_component == "source"
     assert engine.explicit_dependencies()[0].target_component == "target"
+
+def test_connection_rejects_boolean_output_for_numeric_comparator_input():
+    from core.control.logic.comparators import UndervoltageComparator
+
+    engine = LogicEngine([
+        LogicCoil("boolean-source"),
+        UndervoltageComparator("numeric-target", pickup=110.0, pickup_unit="V"),
+    ])
+
+    with pytest.raises(LogicConnectionError, match="cannot feed"):
+        engine.connect(
+            source_component="boolean-source",
+            source_output="OUT",
+            target_component="numeric-target",
+            target_input="VALUE",
+        )
