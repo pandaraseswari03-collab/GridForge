@@ -240,3 +240,45 @@ def test_component_selection_without_active_project_preserves_existing_selection
     assert interaction.selected_component_instance_id == CURRENT_ID
     assert selection.selected == previous_selection
     assert events == previous_events
+
+def test_control_workspace_ignores_delayed_selection_notification_after_project_switch():
+    old_project_selection = {
+        "control.component": (("component-old", "11111111-1111-4111-8111-111111111111"),)
+    }
+    current_project_selection = {
+        "control.component": (("component-new", "22222222-2222-4222-8222-222222222222"),)
+    }
+
+    class _CurrentSelection:
+        def snapshot_selection(self):
+            return current_project_selection
+
+    class _ApplicationMustNotBeRead:
+        def read_control(self):
+            raise AssertionError("stale notification must not inspect the newly active project")
+
+    workspace = SimpleNamespace(
+        _disposed=False,
+        _selection_manager=_CurrentSelection(),
+        _application=_ApplicationMustNotBeRead(),
+    )
+
+    ControlWorkspace._on_canonical_selection(workspace, old_project_selection)
+
+    assert workspace._selection_manager.snapshot_selection() == current_project_selection
+
+
+def test_disposed_control_workspace_ignores_late_selection_notification():
+    workspace = SimpleNamespace(
+        _disposed=True,
+        _selection_manager=SimpleNamespace(
+            snapshot_selection=lambda: {"control.component": ()}
+        ),
+        _application=SimpleNamespace(
+            read_control=lambda: (_ for _ in ()).throw(
+                AssertionError("disposed workspace must not process selection")
+            )
+        ),
+    )
+
+    ControlWorkspace._on_canonical_selection(workspace, {"control.component": ()})
