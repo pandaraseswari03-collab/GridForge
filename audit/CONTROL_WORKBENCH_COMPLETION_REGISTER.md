@@ -497,3 +497,9 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Refined the interlock-mode correction: the Inspector no longer adopts the current incarnation from a semantic component ID alone. The mode now requires the exact incarnation captured by the canvas interaction and clears selection if the component is missing or the identity is absent/stale.
 - `ControlWorkspace` forwards `LadderInteraction.selected_component_instance_id` alongside the semantic ID. This prevents a delayed mode-entry action from silently rebinding a stale canvas selection to a replacement component that reused the same semantic ID.
 - Added source regression for stale canvas incarnation rejection. Static source only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
+
+
+### CTL-06 — canonical selection incarnation projection (2026-12-23)
+- Found a bypass in `ControlWorkspace._on_canonical_selection()`: canonical SelectionManager updates set `LadderInteraction._selected_component_id` but did not set the paired `_selected_component_instance_id`. This path is used by cross-workspace/diagnostic navigation, not only direct canvas clicks. After the fail-closed interlock-mode change, a canonical component selection could therefore appear selected while interlock mode received no incarnation UUID and rejected the operation.
+- Canonical component selection now projects the exact UUID from the same current Control read-model snapshot. Missing component, connection selection and empty selection clear both component and connection incarnation state consistently.
+- Added source regressions for canonical component UUID projection and clearing on connection/empty selection. Static source only; tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks were not run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
