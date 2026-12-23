@@ -271,14 +271,24 @@ class UIUpdateBoundary:
                 )
                 self._next_envelope_id += 1
                 self._queued_envelopes[envelope.envelope_id] = envelope
+                # Serialize Qt posting with envelope allocation. Concurrent
+                # publishers must not post a later envelope before an earlier
+                # one after releasing this lock; the receiver uses Qt's queued
+                # connection, so delivery itself remains on the owner thread.
+                try:
+                    bridge.event_received.emit(envelope)
+                except BaseException:
+                    self._queued_envelopes.pop(envelope.envelope_id, None)
+                    with self._metrics_lock:
+                        self._pending_count = max(0, self._pending_count - 1)
+                        self._dropped_count += 1
+                    raise
         if bridge is None:
             self._dispatch(
                 event,
                 enqueued_at=None,
                 publisher_thread_id=get_ident(),
             )
-        else:
-            bridge.event_received.emit(envelope)
 
     def dispose(self) -> None:
         """Stop ingress, suppress queued delivery, and dispose projections retryably."""
