@@ -27,6 +27,7 @@ class _Canvas:
         self.component = SimpleNamespace(object_id="component-1")
         self.connection = ("component-1", "OUT", "component-2", "IN")
         self.rung = SimpleNamespace(rung_id="rung-1")
+        self.component_instance_id = "component-instance-1"
         self.cleared = 0
 
     def component_at(self, x, y):
@@ -37,6 +38,9 @@ class _Canvas:
 
     def connection_identity_exists(self, identity):
         return identity == self.connection
+
+    def component_incarnation_identity(self, component_id):
+        return self.component_instance_id if component_id == "component-1" else None
 
     def rung_at(self, y):
         return self.rung if y == 3 else None
@@ -52,7 +56,7 @@ class _Application:
     def __init__(self):
         self.commands = []
         self.component = SimpleNamespace(
-            component_id="component-1", rung_id="rung-1",
+            component_id="component-1", component_instance_id="component-instance-1", rung_id="rung-1",
         )
 
     def read_control(self):
@@ -85,7 +89,7 @@ def test_ladder_selection_projects_component_connection_rung_and_empty_canvas():
     interaction.select_at(1, 1)
     assert interaction.selected_component_id == "component-1"
     assert interaction.selected_rung_id == "rung-1"
-    assert selection.selected["control.component"] == "component-1"
+    assert selection.selected["control.component"] == ("component-1", "component-instance-1")
 
     # Selecting the rung itself must retire the previously selected component.
     interaction.select_at(0, 3)
@@ -117,6 +121,34 @@ def test_ladder_selection_projects_component_connection_rung_and_empty_canvas():
     assert events[-3:] == [
         ("connection", None), ("rung", None), ("component", None),
     ]
+
+
+def test_stale_component_projection_does_not_replace_existing_selection_or_notify_inspector():
+    interaction, _application, canvas, selection, events = _interaction()
+    interaction.select_at(1, 1)
+    previous_events = list(events)
+    previous_selection = dict(selection.selected)
+
+    canvas.component_instance_id = "replaced-instance"
+
+    assert not interaction._select_component("component-1")
+    assert interaction.selected_component_id == "component-1"
+    assert selection.selected == previous_selection
+    assert events == previous_events
+
+
+def test_component_selection_without_active_project_preserves_existing_selection():
+    interaction, application, _canvas, selection, events = _interaction()
+    interaction.select_at(1, 1)
+    previous_events = list(events)
+    previous_selection = dict(selection.selected)
+
+    application.read_control = lambda: (_ for _ in ()).throw(RuntimeError("closed"))
+
+    assert not interaction._select_component("component-1")
+    assert interaction.selected_component_id == "component-1"
+    assert selection.selected == previous_selection
+    assert events == previous_events
 
 
 def test_ladder_component_removal_dispatches_application_command_and_clears_tool_state():
