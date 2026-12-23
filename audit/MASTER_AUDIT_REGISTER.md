@@ -2153,3 +2153,11 @@ Panda's original identifiers are retained as aliases in the metadata rows; canon
 **Correction:** `ProtectionWorkspace` now supports `auto_subscribe=False` and an explicit retryable `subscribe()` method. The method acquires child SelectionManager bindings and Application subscriptions only after the workspace has been stored in startup resources. Canonical `main.py` uses deferred acquisition; the existing startup-failure and normal shutdown cleanup paths already own `ProtectionWorkspace.dispose()`.
 
 **Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. Acceptance must inject partial signal binding, late Application subscription, failed compensation and repeated disposal, and verify startup and normal shutdown ordering. SH-12 remains PARTIAL pending the remaining lifecycle audit and acceptance.
+
+## 2026-12-23 — GF-MASTER-0141: Protection ProjectClosed delivery provenance
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** `ProtectionWorkspace` treated `ProjectClosed` as an unscoped exception at its final UI mutation boundary. A direct owner-thread delivery therefore bypassed the queued activation envelope and could clear a project that had already been reopened. The worker-queued path had the inverse defect: it compared the event's outgoing activation generation N with the projectless lifecycle generation N+1 and rejected the legitimate close.
+
+**Correction:** both direct and queued paths now accept `ProjectClosed` only when the lifecycle is exactly `NO_PROJECT`, has no active context, and its activation generation is exactly one greater than the event's outgoing activation generation. The event must also carry a non-empty outgoing project ID and a valid positive generation. Other Application events retain exact project/generation matching.
+
+**Regression source:** delayed close after a newer project activation is ignored; the immediate preceding activation's queued close is accepted and clears Protection state. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending lifecycle acceptance.
