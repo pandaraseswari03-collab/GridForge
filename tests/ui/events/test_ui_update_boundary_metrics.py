@@ -115,3 +115,48 @@ def test_delivery_metrics_are_defensive_snapshots():
     assert "InjectedEvent" not in boundary.delivery_metrics["received_by_event_type"]
 
     boundary.dispose()
+
+def test_concurrent_publishers_post_queued_envelopes_in_allocation_order():
+    from threading import Event
+    from types import SimpleNamespace
+
+    bus = ApplicationEventBus()
+    projection = RecordingProjection()
+    boundary = UIUpdateBoundary(
+        event_bus=bus,
+        projection_coordinator=UIProjectionCoordinator(projections=(projection,)),
+        queued=True,
+    )
+    first_emit_entered = Event()
+    release_first_emit = Event()
+    second_emit_completed = Event()
+    emitted_ids = []
+
+    class BlockingSignal:
+        def emit(self, envelope):
+            if envelope.event.operation == "first":
+                first_emit_entered.set()
+                assert release_first_emit.wait(timeout=2)
+            emitted_ids.append(envelope.envelope_id)
+            if envelope.event.operation == "second":
+                second_emit_completed.set()
+
+    boundary._queued_bridge = SimpleNamespace(event_received=BlockingSignal())
+    first = Thread(target=lambda: boundary._on_event(NetworkChanged(operation="first")))
+    second = Thread(target=lambda: boundary._on_event(NetworkChanged(operation="second")))
+    first.start()
+    assert first_emit_entered.wait(timeout=2)
+    second.start()
+    try:
+        # The first publisher is paused during signal posting. A second
+        # publisher must not overtake it while the envelope lock is held.
+        assert not second_emit_completed.wait(timeout=0.05)
+    finally:
+        release_first_emit.set()
+    first.join(timeout=2)
+    second.join(timeout=2)
+
+    assert not first.is_alive()
+    assert not second.is_alive()
+    assert emitted_ids == [1, 2]
+    boundary.dispose()
