@@ -435,3 +435,9 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Integrated the final DraftNetwork clone/fork provenance correction from Madhuri PR #1922: collection and child activation generations reset to the new project's initial epoch; source Core Network-derived validation cache is cleared; authored pending draft content and identities are retained.
 - Added clone/fork raw package assertions and source-byte immutability regression coverage. Not executed.
 - PR #1922 was stale against the current canonical head; only the isolated source/test delta was ported. It is superseded, not merged wholesale.
+
+### 2026-12-23 — CTL-04 follow-up: fail-closed semantic preview capability gate
+- Reconciled against canonical #1696 head `886213bbb1061ee49efec7217a5e3672e86cff52`. The persisted canvas projection already enforced canonical capability and dedicated presentation checks, but transient placement/move preview still used `_ITEM_TYPES.get(component_type, ControlLogicItem)`, allowing an unknown or non-palette component to receive a generic preview.
+- `ControlCanvas.create_semantic_preview()` now returns a success flag and requires a canonical capability that is palette-available, executable and persistable, then resolves only its declared `presentation_key`; unknown presentation keys fail closed.
+- Ladder placement and move preview stop with explicit status feedback when preview creation is rejected. Added source regression coverage for unknown types, the non-palette generic timer, and concrete TON/TOF/TP/SR/RS variant identity.
+- CTL-04 remains IMPLEMENTED — UNACCEPTED. Static fetch-back and commit comparison only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks were run.
