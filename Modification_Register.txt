@@ -23869,3 +23869,6 @@ Date: 2026-12-23
 
 
 [2026-12-23] CTL-06 — fail-closed Control Interlock mode selection provenance — `ControlWorkspace` now forwards both selected component ID and the canvas-captured incarnation UUID to `ControlInspector.enter_control_interlock_mode()`. The Inspector accepts the mode selection only when the read-model component matches that exact UUID; missing or stale identity clears selection instead of rebinding by semantic ID. Added stale-incarnation regression source. Static fetch-back only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
+
+
+[2026-12-23] CTL-06 — canonical SelectionManager incarnation projection — `ControlWorkspace._on_canonical_selection()` now writes the current component incarnation UUID alongside semantic component ID, using one read-model snapshot. Missing component, connection and empty selection clear component and connection incarnation state. This closes the cross-workspace/diagnostic navigation path that bypassed direct LadderInteraction selection and would otherwise leave interlock-mode entry without its required UUID. Added UI regression source. Static fetch-back only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
