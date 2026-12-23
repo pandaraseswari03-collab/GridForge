@@ -2246,6 +2246,38 @@ class ProtectionWorkspace(QWidget):
         except (AttributeError, RuntimeError, TypeError, ValueError):
             return None, -1
 
+    def _project_closed_matches_current_activation(self, event: Any) -> bool:
+        """Accept only the close event for the immediately preceding activation.
+
+        ProjectClosed is published after ProjectLifecycleService advances to its
+        projectless generation. Its payload therefore names the outgoing
+        activation (N), while the current NO_PROJECT lifecycle is generation
+        N+1. A delayed close from any earlier activation must be inert.
+        """
+        payload = getattr(event, "payload", {})
+        if not hasattr(payload, "get"):
+            return False
+        project_id = payload.get("project_id")
+        closed_generation = payload.get("activation_generation")
+        if (
+            not isinstance(project_id, str)
+            or not project_id.strip()
+            or isinstance(closed_generation, bool)
+            or not isinstance(closed_generation, int)
+            or closed_generation < 1
+        ):
+            return False
+        try:
+            lifecycle = self._application.project_lifecycle
+            return (
+                lifecycle.state == "NO_PROJECT"
+                and not lifecycle.has_project
+                and lifecycle.context is None
+                and lifecycle.activation_generation == closed_generation + 1
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return False
+
     def _apply_queued_application_event(self, queued: Any) -> None:
         """Apply only events still belonging to the activation captured at ingress."""
         if (
@@ -2263,22 +2295,25 @@ class ProtectionWorkspace(QWidget):
         ):
             return
         payload = getattr(event, "payload", {})
-        if hasattr(payload, "get"):
-            event_project_id = payload.get("project_id")
-            event_generation = payload.get("activation_generation")
-            if event_project_id is not None and str(event_project_id) != str(queued_project_id):
+        if isinstance(event, ProjectClosed):
+            if not self._project_closed_matches_current_activation(event):
                 return
-            if event_generation is not None:
-                try:
-                    if int(event_generation) != queued_generation:
-                        return
-                except (TypeError, ValueError):
+        else:
+            if hasattr(payload, "get"):
+                event_project_id = payload.get("project_id")
+                event_generation = payload.get("activation_generation")
+                if event_project_id is not None and str(event_project_id) != str(queued_project_id):
                     return
-        # A model/network event without an active project cannot mutate the
-        # Protection presentation. ProjectClosed is the only lifecycle event
-        # intentionally applied in the no-project generation.
-        if queued_project_id is None and not isinstance(event, ProjectClosed):
-            return
+                if event_generation is not None:
+                    try:
+                        if int(event_generation) != queued_generation:
+                            return
+                    except (TypeError, ValueError):
+                        return
+            # A model/network event without an active project cannot mutate the
+            # Protection presentation.
+            if queued_project_id is None:
+                return
         self._apply_application_event(event)
 
     def _apply_queued_study_event(self, queued: Any) -> None:
@@ -2319,7 +2354,10 @@ class ProtectionWorkspace(QWidget):
         # worker-thread ingress. This covers direct owner-thread delivery and
         # queued delivery uniformly; only ProjectClosed belongs to the
         # deliberately projectless activation.
-        if not isinstance(event, ProjectClosed) and not _study_event_matches_active_project(
+        if isinstance(event, ProjectClosed):
+            if not self._project_closed_matches_current_activation(event):
+                return
+        elif not _study_event_matches_active_project(
             self._application, getattr(event, "payload", {})
         ):
             return
