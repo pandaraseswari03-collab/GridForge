@@ -8,7 +8,7 @@
 Architecture boundary
 ---------------------
 UI lifecycle is deliberately explicit and independent from Python/Qt object
- destruction. Bootstrap creates the coordinator and supplies already-created
+destruction. Bootstrap creates the coordinator and supplies already-created
 presentation services. The coordinator orders startup and shutdown without
 owning Core engineering truth.
 
@@ -39,7 +39,7 @@ class UILifecyclePhase(str, Enum):
 
 
 class UILifecycle:
-    """Coordinate deterministic startup and shutdown callbacks."""
+    """Coordinate deterministic startup and retryable shutdown callbacks."""
 
     def __init__(
         self,
@@ -62,6 +62,9 @@ class UILifecycle:
         self._workspace_teardown = workspace_teardown
         self._cleanup = cleanup
         self._phase = UILifecyclePhase.NEW
+        self._document_close_pending = False
+        self._workspace_teardown_complete = workspace_teardown is None
+        self._cleanup_complete = cleanup is None
 
     @property
     def phase(self) -> UILifecyclePhase:
@@ -83,47 +86,63 @@ class UILifecycle:
         """Mark the document/view activation boundary explicitly."""
         self._require_phase(UILifecyclePhase.WORKSPACE_READY)
         self._advance(UILifecyclePhase.DOCUMENT_READY)
+        self._document_close_pending = self._document_close is not None
         return self._phase
 
     def close_document(self) -> UILifecyclePhase:
-        """Close the active document/view before workspace teardown."""
+        """Close the active document/view; a failed callback remains retryable."""
         if self._phase is not UILifecyclePhase.DOCUMENT_READY:
             return self._phase
-        if self._document_close is not None:
+        if self._document_close_pending and self._document_close is not None:
             self._document_close()
+            self._document_close_pending = False
         self._phase = UILifecyclePhase.WORKSPACE_READY
         return self._phase
 
     def close(self) -> UILifecyclePhase:
-        """Run deterministic presentation teardown exactly once."""
+        """Retry unfinished teardown stages and close only after all succeed."""
         if self._phase is UILifecyclePhase.CLOSED:
             return self._phase
         if self._phase is UILifecyclePhase.NEW:
+            self._document_close_pending = False
+            self._workspace_teardown_complete = True
+            self._cleanup_complete = True
             self._phase = UILifecyclePhase.CLOSED
             return self._phase
 
-        # Attempt every teardown stage even if an earlier owner fails.
-        # A failed document close must not prevent workspace/editor disposal,
-        # and a failed workspace teardown must not prevent final presentation
-        # cleanup. Preserve the first exception for existing callers and add
-        # later failures as diagnostic notes.
         errors: list[BaseException] = []
-        if self._phase is UILifecyclePhase.DOCUMENT_READY:
+        if self._document_close_pending and self._document_close is not None:
             try:
-                self.close_document()
+                self._document_close()
             except BaseException as exc:
                 errors.append(exc)
+            else:
+                self._document_close_pending = False
 
         self._phase = UILifecyclePhase.CLOSING
-        for callback in (self._workspace_teardown, self._cleanup):
-            if callback is None:
-                continue
+        if not self._workspace_teardown_complete and self._workspace_teardown is not None:
             try:
-                callback()
+                self._workspace_teardown()
             except BaseException as exc:
                 errors.append(exc)
+            else:
+                self._workspace_teardown_complete = True
 
-        self._phase = UILifecyclePhase.CLOSED
+        if not self._cleanup_complete and self._cleanup is not None:
+            try:
+                self._cleanup()
+            except BaseException as exc:
+                errors.append(exc)
+            else:
+                self._cleanup_complete = True
+
+        if (
+            not self._document_close_pending
+            and self._workspace_teardown_complete
+            and self._cleanup_complete
+        ):
+            self._phase = UILifecyclePhase.CLOSED
+
         if errors:
             first_error = errors[0]
             for additional_error in errors[1:]:
