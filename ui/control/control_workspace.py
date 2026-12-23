@@ -1545,7 +1545,14 @@ class ControlWorkspace(QWidget):
 
     def _on_canonical_selection(self, selection_by_domain: object) -> None:
         """Project exact Control incarnation identities from shared selection."""
-        if not isinstance(selection_by_domain, dict):
+        if self._disposed or not isinstance(selection_by_domain, dict):
+            return
+        # Qt may deliver a cross-thread signal after a newer project/selection
+        # transition has already completed. The signal payload is only a
+        # transient selection snapshot, not a project-scoped event. Compare it
+        # with the SelectionManager's current state before touching the active
+        # project's canvas or Inspector; stale queued notifications are inert.
+        if selection_by_domain != self._selection_manager.snapshot_selection():
             return
         component_selections = tuple(selection_by_domain.get("control.component", ()))
         connection_selections = tuple(selection_by_domain.get("control.connection", ()))
