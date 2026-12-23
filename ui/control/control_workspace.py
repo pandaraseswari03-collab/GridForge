@@ -1564,12 +1564,18 @@ class ControlWorkspace(QWidget):
             )
             if component is None:
                 self._interaction._selected_component_id = None
+                self._interaction._selected_component_instance_id = None
                 self._interaction._selected_connection = None
+                self._interaction._selected_connection_instance_ids = None
                 self._interaction._selected_rung_id = None
                 self._on_component_selected(None)
                 return
             self._interaction._selected_component_id = component_id
+            self._interaction._selected_component_instance_id = str(
+                component.component_instance_id
+            )
             self._interaction._selected_connection = None
+            self._interaction._selected_connection_instance_ids = None
             self._interaction._selected_rung_id = (
                 str(component.rung_id) if component.rung_id is not None else None
             )
@@ -1584,13 +1590,17 @@ class ControlWorkspace(QWidget):
             identity = connection_ids[-1]
             if isinstance(identity, tuple) and len(identity) == 4:
                 self._interaction._selected_component_id = None
+                self._interaction._selected_component_instance_id = None
                 self._interaction._selected_rung_id = None
                 self._interaction._selected_connection = identity
+                self._interaction._selected_connection_instance_ids = None
                 self._on_connection_selected(identity)
                 return
 
         self._interaction._selected_component_id = None
+        self._interaction._selected_component_instance_id = None
         self._interaction._selected_connection = None
+        self._interaction._selected_connection_instance_ids = None
         self._interaction._selected_rung_id = None
         self._on_component_selected(None)
         self._on_rung_selected(None)
