@@ -435,3 +435,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Integrated the final DraftNetwork clone/fork provenance correction from Madhuri PR #1922: collection and child activation generations reset to the new project's initial epoch; source Core Network-derived validation cache is cleared; authored pending draft content and identities are retained.
 - Added clone/fork raw package assertions and source-byte immutability regression coverage. Not executed.
 - PR #1922 was stale against the current canonical head; only the isolated source/test delta was ported. It is superseded, not merged wholesale.
+
+
+### CTL-06 — require incarnation identity for every component configuration update (2026-12-23)
+- Tightened the immutable `UpdateControlComponent` command contract: `component_instance_id` is now required and UUID-normalized into every command payload.
+- `ControlApplicationService.update_component()` now rejects a missing expected incarnation before constructing/replacing the component, and continues to reject a mismatched incarnation. A semantic `component_id` alone can no longer authorize a delayed update against a replacement incarnation.
+- The Control Inspector already resolves the current read model and supplies the selected component UUID; this change closes the remaining optional-command/service bypass without changing the UI flow.
+- Updated compatible/incompatible replacement regressions to provide the current UUID; added source regressions for command-construction omission and direct Application-service omission.
+- Static source contribution only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE); acceptance and the broader duplicate/fork, persistence, undo/redo and component-family journeys remain outstanding.
