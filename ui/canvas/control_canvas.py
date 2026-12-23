@@ -274,9 +274,20 @@ class ControlCanvas(GridScene):
                     best_distance = distance
         return best
 
-    def create_semantic_preview(self, component_type: str) -> None:
+    def create_semantic_preview(self, component_type: str) -> bool:
+        """Create a transient preview only for a canonical, placeable capability."""
         self.clear_transient_preview()
-        item_class = _ITEM_TYPES.get(component_type, ControlLogicItem)
+        capability = control_component_capability(component_type)
+        if (
+            capability is None
+            or not capability.palette_available
+            or not capability.execution_supported
+            or not capability.persistence_supported
+        ):
+            return False
+        item_class = _ITEM_TYPES.get(capability.presentation_key)
+        if item_class is None:
+            return False
         if item_class is ControlLogicItem:
             item = item_class("__control_preview__", component_type)
         elif item_class in (TimerItem, LatchItem):
@@ -287,6 +298,7 @@ class ControlCanvas(GridScene):
         item.setFlag(item.GraphicsItemFlag.ItemIsSelectable, False)
         self.addItem(item)
         self._preview_item = item
+        return True
 
     def update_semantic_preview(self, *, order: int, position: int) -> None:
         if self._preview_item is None:
