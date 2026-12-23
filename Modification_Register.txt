@@ -23911,3 +23911,8 @@ Date: 2026-12-23
 
 
 [2026-12-23] SLD-14/15 — extended tests/application/test_sld_command_lifecycle.py with a ProjectPersistenceService-backed Application save/reopen journey for the three-CT series chain. The acceptance source asserts project/equipment identity, Core replacement-wire continuity identities, SLD equipment-node and wire identities, and complete insertion lineage/provenance after reload. No test execution, imports, compilation, CI, startup, runtime, GUI or numerical checks performed.
+
+[2026-12-23] CTL-06 — Boolean-to-numeric cross-family connection regression
+- Added a focused Core LogicEngine regression connecting a Boolean `LogicCoil.OUT` to the numeric `UndervoltageComparator.VALUE` input. The test requires Core to reject the incompatible typed connection with its canonical diagnostic.
+- No production behavior or parallel compatibility registry changed; Core remains the final authority. This supplements the capability-derived component-family matrix with an explicit Boolean/numeric boundary case.
+- Static source fetch-back only. Test execution, imports, compilation, CI/workflows, startup, Qt runtime and GUI acceptance were not performed. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE); full engineer-journey acceptance remains open.
