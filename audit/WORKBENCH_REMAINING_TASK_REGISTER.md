@@ -1492,3 +1492,8 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Added a ProjectPersistenceService-backed save/reopen leg to the three-CT Application journey.
 - Source assertions cover project identity, all three CT identities, active/inactive Core wire identities, SLD equipment/wire identities, and insertion provenance on equipment nodes and replacement wires after reload.
 - Still open: complete P1/P2 × connection endpoint orientation matrix; injected failure at every Core/SLD child-command boundary; verify actual execution when authorized. No test execution performed.
+
+### CTL-06 — Boolean-to-numeric cross-family regression source (2026-12-23)
+- Added a focused Core regression for Boolean `LogicCoil.OUT` connected to numeric `UndervoltageComparator.VALUE`; Core must reject the connection with its typed incompatibility diagnostic.
+- This supplements the capability-derived component-family matrix and does not add a UI-side port registry or duplicate Core compatibility policy.
+- Source is authored and fetch-back verification is pending; no test execution or runtime/GUI acceptance is claimed. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
