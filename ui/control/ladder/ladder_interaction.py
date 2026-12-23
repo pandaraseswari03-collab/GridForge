@@ -254,7 +254,10 @@ class LadderInteraction:
                 self._canvas.clear_transient_preview()
                 self._status(error)
                 return
-            self._canvas.create_semantic_preview(source.component_type)
+            if not self._canvas.create_semantic_preview(source.component_type):
+                self._canvas.clear_transient_preview()
+                self._status("Move preview unavailable: component capability has no placeable canvas presentation.")
+                return
             self._canvas.update_semantic_preview(order=rung.order, position=position)
             self._status(f"Move {source.component_id} to {rung.rung_id}, position {position}.")
             return
@@ -266,7 +269,10 @@ class LadderInteraction:
                 self._status("No ladder rung at the cursor.")
                 return
             position = LadderGeometryPolicy.snap_position(x)
-            self._canvas.create_semantic_preview(descriptor.component_type)
+            if not self._canvas.create_semantic_preview(descriptor.component_type):
+                self._canvas.clear_transient_preview()
+                self._status("Placement preview unavailable: component capability has no placeable canvas presentation.")
+                return
             self._canvas.update_semantic_preview(order=rung.order, position=position)
             self._status(f"Place {descriptor.display_name} on {rung.rung_id}, position {position}.")
             return
