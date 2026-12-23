@@ -45,6 +45,7 @@ def test_compatible_component_replacement_preserves_identity_and_connection():
         component_id="source",
         component_type="normally_closed_contact",
         configuration={"contact_type": "normally_closed"},
+        component_instance_id=service.program.engine.component_instance_id("source"),
     )
 
     replacement = service.program.engine.get("source")
@@ -76,6 +77,7 @@ def test_incompatible_component_replacement_rolls_back_identity_and_topology():
             component_id="source",
             component_type="undervoltage_comparator",
             configuration={"pickup": 110.0, "pickup_unit": "V"},
+            component_instance_id=service.program.engine.component_instance_id("source"),
         )
     except Exception as exc:
         assert "OUT" in str(exc) or "connection" in str(exc).lower()
