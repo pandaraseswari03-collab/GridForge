@@ -39,6 +39,27 @@ def test_update_control_component_command_carries_expected_incarnation():
     assert command.payload["component_instance_id"] == CURRENT_ID
 
 
+def test_update_control_component_command_requires_expected_incarnation():
+    with pytest.raises(TypeError, match="component_instance_id"):
+        UpdateControlComponent(
+            component_id="C-1",
+            component_type="coil",
+            configuration={},
+        )
+
+
+def test_application_rejects_configuration_update_without_expected_incarnation():
+    service = _service()
+
+    with pytest.raises(ValueError, match="requires the expected incarnation identity"):
+        service.update_component(
+            Mock(),
+            component_id="C-1",
+            component_type="coil",
+            configuration={},
+        )
+
+
 def test_application_rejects_configuration_update_for_replaced_component():
     service = _service()
 
