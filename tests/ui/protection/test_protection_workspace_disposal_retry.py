@@ -83,3 +83,65 @@ def test_protection_workspace_retries_failed_observer_without_repeating_successf
     assert workspace._dispose_pending_steps == []
     assert all(value == 1 for value in calls.values())
     assert first_pass == calls
+
+def _protection_workspace_for_close_event(lifecycle):
+    from threading import Lock, get_ident
+
+    calls = []
+    workspace = object.__new__(ProtectionWorkspace)
+    workspace._disposed = False
+    workspace._owner_thread_id = get_ident()
+    workspace._application = SimpleNamespace(project_lifecycle=lifecycle)
+    workspace._study_event_lock = Lock()
+    workspace._study_event_sequences = {}
+    workspace._applied_study_event_sequences = {}
+    workspace._coordination_study = SimpleNamespace(
+        clear_in_progress=lambda: calls.append("clear_studies")
+    )
+    workspace._interaction = SimpleNamespace(cancel=lambda: calls.append("cancel_interaction"))
+    workspace._presentation = SimpleNamespace(clear=lambda: calls.append("clear_presentation"))
+    workspace._selection_manager = SimpleNamespace(
+        PROTECTION="protection",
+        clear=lambda **kwargs: calls.append(("clear_selection", kwargs)),
+    )
+    workspace.refresh = lambda: calls.append("refresh")
+    return workspace, calls
+
+
+def test_protection_workspace_ignores_delayed_project_closed_after_new_activation():
+    lifecycle = SimpleNamespace(
+        state="ACTIVE",
+        has_project=True,
+        context=SimpleNamespace(project_id="new-project"),
+        activation_generation=3,
+    )
+    workspace, calls = _protection_workspace_for_close_event(lifecycle)
+
+    workspace._apply_application_event(
+        ProjectClosed(metadata={"project_id": "old-project", "activation_generation": 1})
+    )
+
+    assert calls == []
+
+
+def test_protection_workspace_accepts_close_for_immediately_preceding_activation_on_queued_path():
+    lifecycle = SimpleNamespace(
+        state="NO_PROJECT",
+        has_project=False,
+        context=None,
+        activation_generation=2,
+    )
+    workspace, calls = _protection_workspace_for_close_event(lifecycle)
+    event = ProjectClosed(
+        metadata={"project_id": "closed-project", "activation_generation": 1}
+    )
+
+    workspace._apply_queued_application_event((event, None, 2))
+
+    assert calls == [
+        "clear_studies",
+        "cancel_interaction",
+        "clear_presentation",
+        ("clear_selection", {"domain": "protection"}),
+        "refresh",
+    ]
