@@ -566,15 +566,35 @@ class LadderInteraction:
             self._on_rung_selected(rung_id)
 
     def _select_component(self, component_id: str | None) -> bool:
+        """Apply selection only after the projected component is verified current.
+
+        Validate before changing local state, shared selection, or Inspector callbacks.
+        Otherwise a stale projection can leave a rejected component selected.
+        """
         previous = self._selected_component_id
         previous_instance_id = self._selected_component_instance_id
         instance_id = (
             self._canvas.component_incarnation_identity(component_id)
             if component_id is not None else None
         )
-        if component_id is not None and instance_id is None:
-            self._status("Component selection rejected: the projected component is no longer current.")
-            return False
+        component = None
+        if component_id is not None:
+            if instance_id is None:
+                self._status("Component selection rejected: the projected component is no longer current.")
+                return False
+            try:
+                model = self._application.read_control()
+            except RuntimeError:
+                self._status("Component selection rejected: there is no active Control project.")
+                return False
+            component = next(
+                (item for item in model.components if str(item.component_id) == str(component_id)),
+                None,
+            )
+            if component is None or str(component.component_instance_id) != str(instance_id):
+                self._status("Component selection rejected: the projected component is stale. Refresh the Control canvas.")
+                return False
+
         self._selected_component_id = component_id
         self._selected_component_instance_id = instance_id
         if self._selection_manager is not None:
@@ -590,14 +610,8 @@ class LadderInteraction:
             self._select_connection(None)
         if self._on_component_selected:
             self._on_component_selected(component_id)
-        if component_id is not None:
-            model = self._application.read_control()
-            component = next((c for c in model.components if c.component_id == component_id), None)
-            if component is None or component.component_instance_id != instance_id:
-                self._status("Component selection became stale; refresh the Control canvas.")
-                return False
-            if component.rung_id is not None:
-                self._select_rung(component.rung_id)
+        if component is not None and component.rung_id is not None:
+            self._select_rung(str(component.rung_id))
         return True
 
     def _select_connection(self, identity: tuple[str, str, str, str] | None) -> None:
