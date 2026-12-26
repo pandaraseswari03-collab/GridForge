@@ -1,7 +1,10 @@
 """CAD Drawing Register command, undo/redo and persistence regression coverage."""
 from __future__ import annotations
 
+import pytest
+
 from core.application.bootstrap import create_application
+from core.application.errors import ExecutionError
 from core.application.drawing_register import DrawingRegister, DrawingRegisterEntry
 from core.network import Network
 
@@ -69,8 +72,8 @@ def test_drawing_register_command_rejects_stale_prepared_snapshot():
     stale = service.create_add_entry_command(entry)
 
     assert service.add_entry(entry).success is True
-    rejected = application.execute(stale)
+    with pytest.raises(ExecutionError, match="Drawing Register changed since command preparation"):
+        application.execute(stale)
 
-    assert rejected.success is False
     assert service.register.entries == (entry,)
     assert len(service.register.entries) == 1
