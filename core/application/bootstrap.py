@@ -41,6 +41,7 @@ from core.persistence.project_package import normalize_package_path
 from core.protection.project_configuration import ProtectionProjectConfiguration
 from core.control.configuration import ControlConfiguration
 from core.application.control_fbd_layout import ControlFBDLayout
+from core.application.drawing_register import DrawingRegister
 from core.application.control_runtime_state import (
     ControlRuntimeStateSnapshot,
     capture_control_runtime_state,
@@ -967,6 +968,7 @@ def create_application(
         instrumentation_wiring_service=instrumentation_wiring_service,
         temperature_instrument_service=temperature_instrument_service,
     )
+    application._drawing_register = DrawingRegister.empty(initial_context.project_id)
     application._control_fbd_layout = ControlFBDLayout.from_legacy_control_data(
         control_service.configuration.to_dict()
     )
@@ -1328,6 +1330,7 @@ def create_application(
         previous_draft = application.draft_network
         previous_study_cases = dict(application._study_cases)
         previous_engineering_report_catalog = application.snapshot_engineering_report_catalog()
+        previous_drawing_register = application._drawing_register
 
         def restore_control_runtime() -> None:
             if not previous_control_active:
@@ -1378,11 +1381,18 @@ def create_application(
                 application.set_draft_network(previous_draft)
             application._study_cases = dict(previous_study_cases)
             application.restore_engineering_report_catalog(previous_engineering_report_catalog)
+            application._drawing_register = previous_drawing_register
             dynamic_models.replace(previous_dynamic_models)
             restore_control_runtime()
             application._control_fbd_layout = previous_control_fbd_layout
 
         try:
+            application._drawing_register = (
+                DrawingRegister.from_dict(loaded.drawing_register)
+                if context is not None and loaded is not None and loaded.drawing_register is not None
+                else DrawingRegister.empty(context.project_id) if context is not None
+                else None
+            )
             if context is None:
                 application._control_fbd_layout = ControlFBDLayout()
             # CT transient model configurations are project-owned authored data.
@@ -1798,6 +1808,7 @@ def create_application(
         project_history=None,
         project_history_archive=None,
         history_parent_revision_ids=None,
+        drawing_register=None,
     ):
         if not isinstance(control_snapshot, tuple) or len(control_snapshot) != 7:
             raise RuntimeError("Project save requires captured Control configuration, mapping, FBD layout and runtime-state snapshots.")
@@ -1824,6 +1835,7 @@ def create_application(
             control_signal_mapping=control_signal_mapping,
             control_fbd_layout=control_fbd_layout,
             control_runtime_state=control_runtime_state,
+            drawing_register=drawing_register,
             draft_network_collection=application.draft_network_collection,
             presentation_collection=presentation_collection,
             study_cases=application.study_cases,
@@ -2307,6 +2319,16 @@ def create_application(
                 control_runtime_state,
             )
 
+    def drawing_register_snapshot_for_project(project_id: str, generation: int) -> DrawingRegister:
+        context = lifecycle.context
+        register = application._drawing_register
+        if context is None or context.project_id != project_id or lifecycle.activation_generation != generation:
+            raise RuntimeError("Drawing Register snapshot does not match the active project activation.")
+        if not isinstance(register, DrawingRegister) or register.project_id != project_id:
+            raise RuntimeError("Active project has no valid Application Drawing Register.")
+        return register
+
+    lifecycle.configure_drawing_register_snapshot_provider(drawing_register_snapshot_for_project)
     lifecycle.configure_protection_snapshot_provider(protection_snapshot_for_project)
     lifecycle.configure_protection_runtime_snapshot_provider(protection_runtime_snapshot_for_project)
     lifecycle.configure_control_snapshot_provider(control_snapshot_for_project)
