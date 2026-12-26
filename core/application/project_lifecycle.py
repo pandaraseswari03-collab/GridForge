@@ -18,6 +18,7 @@ from core.persistence.project_package import normalize_package_path
 from core.persistence.project_persistence import LoadedProject
 from core.persistence.project_history import ProjectHistoryArchive, ProjectHistoryRecord
 from core.protection.project_configuration import ProtectionProjectConfigurationSnapshot
+from .drawing_register import DrawingRegister
 
 from .project import ProjectContext
 from .project_presentation import ProjectPresentationCollection
@@ -47,6 +48,7 @@ def _snapshot_value(value: Any) -> Any:
 
 
 ProtectionSnapshotProvider = Callable[[str, int], ProtectionProjectConfigurationSnapshot]
+DrawingRegisterSnapshotProvider = Callable[[str, int], DrawingRegister]
 NetworkFactory = Callable[[], Any]
 NetworkActivator = Callable[[Any], Callable[[], None] | None]
 PresentationFactory = Callable[[ProjectContext], Any]
@@ -106,6 +108,7 @@ class ProjectLifecycleService:
         presentation_collection_snapshot_provider: PresentationCollectionSnapshotProvider | None = None,
         protection_snapshot_provider: ProtectionSnapshotProvider | None = None,
         protection_runtime_snapshot_provider: ProtectionRuntimeSnapshotProvider | None = None,
+        drawing_register_snapshot_provider: DrawingRegisterSnapshotProvider | None = None,
     ) -> None:
         if network is None:
             raise ValueError("network is required.")
@@ -150,6 +153,7 @@ class ProjectLifecycleService:
         self._presentation_collection_snapshot_provider = presentation_collection_snapshot_provider
         self._protection_snapshot_provider = protection_snapshot_provider
         self._protection_runtime_snapshot_provider = protection_runtime_snapshot_provider
+        self._drawing_register_snapshot_provider = drawing_register_snapshot_provider
         self._control_snapshot_provider: Callable[[str, int], Any] | None = None
         self._protection_saved_snapshot: ProtectionProjectConfigurationSnapshot | None = None
         self._post_network_activator_base: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
@@ -278,6 +282,7 @@ class ProjectLifecycleService:
             "_presentation_collection_snapshot_provider",
             "_protection_snapshot_provider",
             "_protection_runtime_snapshot_provider",
+            "_drawing_register_snapshot_provider",
             "_control_snapshot_provider",
             "_post_network_activator",
         ):
@@ -320,6 +325,13 @@ class ProjectLifecycleService:
         self._presentation_collection_deserializer = snapshot.collection_deserializer
         self._presentation_collection_activator = snapshot.collection_activator
         self._presentation_collection_snapshot_provider = snapshot.collection_snapshot_provider
+
+    def configure_drawing_register_snapshot_provider(self, provider: DrawingRegisterSnapshotProvider) -> None:
+        """Configure the immutable project-scoped Drawing Register save boundary."""
+        self._ensure_not_disposed()
+        if not callable(provider):
+            raise TypeError("drawing register snapshot provider must be callable.")
+        self._drawing_register_snapshot_provider = provider
 
     def configure_control_snapshot_provider(self, provider: Callable[[str, int], Any]) -> None:
         """Configure the detached Control aggregate snapshot captured at save entry."""
@@ -791,6 +803,16 @@ class ProjectLifecycleService:
         if self._control_snapshot_provider is not None:
             control_snapshot = self._control_snapshot_provider(context.project_id, starting_generation)
 
+        drawing_register_snapshot = None
+        if self._drawing_register_snapshot_provider is not None:
+            drawing_register_snapshot = self._drawing_register_snapshot_provider(
+                context.project_id, starting_generation
+            )
+            if not isinstance(drawing_register_snapshot, DrawingRegister):
+                raise TypeError("Drawing Register snapshot provider must return DrawingRegister.")
+            if drawing_register_snapshot.project_id != context.project_id:
+                raise ValueError("Drawing Register snapshot belongs to a different project.")
+
         # The saver receives detached payloads so it cannot mutate the captured
         # serialized baseline through a shared nested mapping. The network and
         # activation identity are separately guarded below.
@@ -806,6 +828,8 @@ class ProjectLifecycleService:
             saver_snapshot_arguments["protection_snapshot"] = protection_snapshot
         if self._control_snapshot_provider is not None:
             saver_snapshot_arguments["control_snapshot"] = control_snapshot
+        if self._drawing_register_snapshot_provider is not None:
+            saver_snapshot_arguments["drawing_register"] = drawing_register_snapshot
         if self._protection_runtime_snapshot_provider is not None:
             saver_snapshot_arguments["protection_runtime_snapshot"] = protection_runtime_snapshot
         saver_snapshot_arguments["project_history"] = self._project_history
@@ -830,6 +854,18 @@ class ProjectLifecycleService:
                 raise TypeError("Project saver must return ProjectHistoryArchive or None.")
             self._project_history_archive = saved_history
             self._project_history = saved_history.head
+        if self._drawing_register_snapshot_provider is not None:
+            try:
+                current_drawing_register = self._drawing_register_snapshot_provider(
+                    context.project_id, starting_generation
+                )
+                if current_drawing_register != drawing_register_snapshot:
+                    raise RuntimeError("Drawing Register changed during save.")
+            except Exception as error:
+                raise RuntimeError(
+                    "Drawing Register could not be revalidated after save; the saved snapshot is not accepted as the active baseline."
+                ) from error
+
         if self._control_snapshot_provider is not None:
             try:
                 current_control_snapshot = self._control_snapshot_provider(
