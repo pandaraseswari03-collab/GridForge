@@ -2032,3 +2032,15 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Add canonical Application command/handler and undo/redo for export acceptance and compensation; adapt the DWG workflow callback to that command.
 - [ ] Add Drawing Register read projection/workspace and complete CAD issue/approval acceptance.
 - **Boundary:** SLDDocument remains presentation-only; the DWG plugin does not own project persistence; no second database or document manager is introduced. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-26 — CAD-03B Drawing Register lifecycle and persistence
+
+- [x] Add backward-compatible `LoadedProject.drawing_register` reconstruction; older packages without the field load an empty project-scoped register.
+- [x] Persist the canonical register in `project.json`, validate schema and project identity, and include the field in the strict canonical project allow-list.
+- [x] Make `ProjectLifecycleService` own the active immutable register; initialize on new project, restore from loaded project, and restore the previous value on failed activation rollback.
+- [x] Capture the register at save entry, pass it through the composition-owned saver, and reject register mutation during save revalidation.
+- [x] Preserve clone/fork project identity using the existing recursive project-ID rebinder.
+- [ ] Add canonical Application command/handler and undo/redo; register edits do not yet participate in Application revision/dirty state.
+- [ ] Add Drawing Register read projection/workspace and complete CAD issue/approval acceptance.
+- **Disposition:** CAD-03B source implemented; runtime/persistence acceptance remains unverified. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
