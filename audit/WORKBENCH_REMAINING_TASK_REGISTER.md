@@ -2088,3 +2088,18 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete accepted/rejected-step, study archive, regression and engineer-journey acceptance after authorization.
 
 **Boundary:** source comparison only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-26 — CAD-03A/B/C Drawing Register contract, lifecycle and commands
+
+- [x] Immutable project-scoped `DrawingRegister` / `DrawingRegisterEntry` contract with strict schema-v1 serialization, unique identities and deterministic ordering.
+- [x] Backward-compatible canonical `project.json` load/save; absent field loads an empty register; malformed/cross-project data is rejected.
+- [x] Lifecycle ownership, new/open/close project transitions, activation compensation, save snapshot and save-time revalidation.
+- [x] Typed `SetDrawingRegisterCommand` registered through the existing extension-handler factory and existing `CommandManager`.
+- [x] Transactional replacement with expected-snapshot check and stale project/generation/network undo guard.
+- [x] Existing `RevisionService` mutation prefix records project dirty/revision state; existing Application project-scoped undo/redo restores revision transitions.
+- [x] Regression tests added for command undo/redo, save/reopen round-trip and stale command rejection; tests were not executed.
+- [ ] Add canonical Drawing Register read projection/event and workspace surface.
+- [ ] Wire DWG export acceptance and compensation so export artifacts are only recorded after successful output verification and accepted through the same Application command.
+- [ ] Complete issue/approval lifecycle, multi-page drawing authoring, CAD-to-Panel Design integration and authorized runtime/GUI acceptance.
+- **Disposition:** CAD-03A/B/C source implemented on a branch based on latest observed #2022 continuation SHA `81f32f7e76b702db74bba31d3812fac6c471bd9e`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
