@@ -106,10 +106,10 @@ class LoadedProject:
     ct_commissioning_evidence: tuple[CTCommissioningEvidence, ...] = ()
     protection_runtime_state: tuple[Mapping[str, Any], ...] = ()
     engineering_report_documents: tuple[EngineeringReportDocument, ...] = ()
-    drawing_register: DrawingRegister | None = None
     project_history: ProjectHistoryRecord | None = None
     project_history_archive: ProjectHistoryArchive | None = None
     control_runtime_state: Mapping[str, Any] | None = None
+    drawing_register: DrawingRegister | None = None
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
