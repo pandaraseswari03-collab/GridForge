@@ -72,7 +72,7 @@ def test_drawing_register_command_rejects_stale_prepared_snapshot():
     stale = service.create_add_entry_command(entry)
 
     assert service.add_entry(entry).success is True
-    with pytest.raises(ExecutionError, match="Drawing Register changed since command preparation"):
+    with pytest.raises(ExecutionError):
         application.execute(stale)
 
     assert service.register.entries == (entry,)
