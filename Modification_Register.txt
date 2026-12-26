@@ -24710,3 +24710,6 @@ Date: 2026-12-25 — selectively transferred from PR #1620 onto current #2022
 
 
 [2026-12-26] CAD-02 detached drawing-plan revision comparison — added an immutable, deterministic diff for two Application-derived DrawingPlan snapshots. Matching uses stable entity IDs; additions, removals, exact entity-field changes and title-block/schema/profile changes are reported separately. Different project/source/document/drawing identity or coordinate frame/units are rejected. This does not parse DWG/DXF files, persist drawing revisions, create a multi-page editor, infer connectivity or merge changes. Source fetch-back/static review only; tests, imports, compilation, CI/workflows, startup, runtime, GUI and numerical checks were not run.
+
+
+[2026-12-26] CAD-03A project-scoped Drawing Register value contract — added immutable DrawingRegister/DrawingRegisterEntry values with strict schema-v1 serialization, project provenance, stable record identity, unique drawing-number/revision identity, deterministic ordering and idempotent record/compensation primitives. This is the data contract only: Application activation, command/undo integration and project-package persistence remain the next slice. Source fetch-back/static review only; tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were not run.
