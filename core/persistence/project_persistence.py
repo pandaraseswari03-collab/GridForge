@@ -607,6 +607,13 @@ class ProjectPersistenceService:
              project_history: ProjectHistoryRecord | None = None,
              project_history_archive: ProjectHistoryArchive | None = None,
              history_parent_revision_ids: tuple[str, ...] | None = None) -> ProjectHistoryArchive:
+        if path is None:
+            path = presentation
+            presentation = None
+        if path is None:
+            raise TypeError("path is required.")
+        if not isinstance(context, ProjectContext):
+            raise TypeError("context must be a ProjectContext.")
         if drawing_register is None:
             drawing_register = DrawingRegister.empty(context.project_id)
         elif isinstance(drawing_register, Mapping):
@@ -615,13 +622,6 @@ class ProjectPersistenceService:
             raise TypeError("drawing_register must be a DrawingRegister or canonical mapping.")
         if drawing_register.project_id != context.project_id:
             raise ProjectPersistenceError("Drawing Register project_id does not match the project being saved.")
-        if path is None:
-            path = presentation
-            presentation = None
-        if path is None:
-            raise TypeError("path is required.")
-        if not isinstance(context, ProjectContext):
-            raise TypeError("context must be a ProjectContext.")
         if not isinstance(engineering_report_documents, Sequence) or isinstance(engineering_report_documents, (str, bytes)):
             raise TypeError("engineering_report_documents must be a sequence of EngineeringReportDocument values.")
         if any(not isinstance(item, EngineeringReportDocument) for item in engineering_report_documents):
