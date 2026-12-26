@@ -24,6 +24,7 @@ from core.application.project import ProjectContext
 from core.application.configuration_review import ConfigurationReviewRecord
 from core.application.control_fbd_layout import ControlFBDLayout
 from core.application.control_runtime_state import ControlRuntimeStateSnapshot
+from core.application.drawing_register import DrawingRegister
 from core.application.ct_commissioning import CTCommissioningEvidence
 from core.application.report_document import EngineeringReportDocument
 from core.application.revision import ProjectRevision
@@ -106,6 +107,7 @@ class LoadedProject:
     project_history: ProjectHistoryRecord | None = None
     project_history_archive: ProjectHistoryArchive | None = None
     control_runtime_state: Mapping[str, Any] | None = None
+    drawing_register: Mapping[str, Any] | None = None
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -181,6 +183,16 @@ class ProjectPersistenceService:
 
         context_data = project["project"]
         project_id, name = context_data["project_id"], context_data["name"]
+        raw_drawing_register = project.get("drawing_register")
+        try:
+            drawing_register = (
+                DrawingRegister.from_dict(raw_drawing_register)
+                if raw_drawing_register is not None else None
+            )
+            if drawing_register is not None and drawing_register.project_id != project_id:
+                raise ValueError("Drawing Register project_id does not match project metadata.")
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted Drawing Register: {exc}") from exc
         try:
             network = deserialize_network(project["network"])
         except (TypeError, ValueError, KeyError) as exc:
@@ -417,6 +429,7 @@ class ProjectPersistenceService:
             engineering_report_documents=engineering_report_documents,
             project_history=project_history,
             project_history_archive=project_history_archive,
+            drawing_register=(drawing_register.to_dict() if drawing_register is not None else None),
         )
 
     def duplicate_project(
@@ -592,6 +605,7 @@ class ProjectPersistenceService:
              protection_runtime_state: Sequence[Mapping[str, Any]] = (),
              engineering_report_documents: Sequence[EngineeringReportDocument] = (),
              control_fbd_layout: Mapping[str, Any] | None = None,
+             drawing_register: DrawingRegister | Mapping[str, Any] | None = None,
              project_history: ProjectHistoryRecord | None = None,
              project_history_archive: ProjectHistoryArchive | None = None,
              history_parent_revision_ids: tuple[str, ...] | None = None) -> ProjectHistoryArchive:
@@ -611,6 +625,18 @@ class ProjectPersistenceService:
         report_identities = [item.to_json() for item in engineering_report_documents]
         if len(report_identities) != len(set(report_identities)):
             raise ProjectPersistenceError("engineering_report_documents contains duplicate report identities.")
+        canonical_drawing_register = None
+        if drawing_register is not None:
+            try:
+                canonical_drawing_register = (
+                    drawing_register
+                    if isinstance(drawing_register, DrawingRegister)
+                    else DrawingRegister.from_dict(drawing_register)
+                )
+                if canonical_drawing_register.project_id != context.project_id:
+                    raise ValueError("Drawing Register project_id does not match the project being saved.")
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(f"Invalid Drawing Register for persistence: {exc}") from exc
         if not isinstance(network, Network):
             raise TypeError("network must be a Network.")
         if draft_network is not None and draft_network_collection is not None:
@@ -854,6 +880,8 @@ class ProjectPersistenceService:
                 item.to_dict() for item in sorted(engineering_report_documents, key=lambda item: item.to_json())
             ],
         }
+        if canonical_drawing_register is not None:
+            project["drawing_register"] = canonical_drawing_register.to_dict()
         if protection_snapshot is not None:
             project["protection"] = protection_snapshot.to_dict()
         if canonical_protection_runtime_state:
@@ -1646,7 +1674,7 @@ class ProjectPersistenceService:
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
             "configuration_reviews", "acquisition_profiles", "sampling_filter_profiles",
             "ct_transient_models", "ct_commissioning_evidence", "protection_runtime_state",
-            "control_fbd_layout", "control_runtime_state", "engineering_reports", "history", "history_archive",
+            "control_fbd_layout", "control_runtime_state", "engineering_reports", "drawing_register", "history", "history_archive",
         }
         unknown = sorted(set(project) - allowed)
         if unknown:
@@ -1701,6 +1729,15 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError("project_id must be a non-empty string.")
         if not isinstance(name, str) or not name.strip():
             raise ProjectPersistenceError("project name must be a non-empty string.")
+
+        drawing_register_data = project.get("drawing_register")
+        if drawing_register_data is not None:
+            try:
+                drawing_register = DrawingRegister.from_dict(drawing_register_data)
+                if drawing_register.project_id != project_id:
+                    raise ValueError("Drawing Register project_id does not match the canonical project.")
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(f"Invalid canonical Drawing Register: {exc}") from exc
 
         engineering_reports = project.get("engineering_reports")
         if not isinstance(engineering_reports, list):
