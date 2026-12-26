@@ -59,6 +59,9 @@ from .ct_commissioning import (
     CTCommissioningEvidenceApplicationService,
 )
 from .command import Command
+from .commands.drawing_register_commands import (
+    DrawingRegisterApplicationService, DrawingRegisterCommandHandlers,
+)
 from .errors import ApplicationError
 from .protection_execution_audit import ProtectionExecutionAuditStore
 from .control_dispatch import ControlTripBatchCommand
@@ -1827,6 +1830,7 @@ def create_application(
         project_history=None,
         project_history_archive=None,
         history_parent_revision_ids=None,
+        drawing_register=None,
     ):
         if not isinstance(control_snapshot, tuple) or len(control_snapshot) != 7:
             raise RuntimeError("Project save requires captured Control configuration, mapping, FBD layout and runtime-state snapshots.")
@@ -1868,6 +1872,7 @@ def create_application(
             project_history=project_history,
             project_history_archive=project_history_archive,
             history_parent_revision_ids=history_parent_revision_ids,
+            drawing_register=drawing_register,
             engineering_report_documents=tuple(
                 item for item in application.read_engineering_report_catalog(include_stale=True)
                 if item.project_id == context.project_id
@@ -2343,6 +2348,15 @@ def create_application(
     application.attach_project_lifecycle(
         lifecycle,
         measurement_activation_managed_by_project_state=True,
+    )
+    # Drawing Register commands are rebuilt with each candidate CommandManager;
+    # ProjectLifecycleService remains the sole project-state and persistence owner.
+    application.register_extension_handler_factory(
+        "drawing_register",
+        lambda _candidate_manager: DrawingRegisterCommandHandlers(lifecycle).handlers(),
+    )
+    application.drawing_register_service = DrawingRegisterApplicationService(
+        lifecycle, application.execute,
     )
     # Draft initialization reads Application.presentation, which is lifecycle-owned.
     # Attach the lifecycle first so initial composition does not access an unconfigured service.
