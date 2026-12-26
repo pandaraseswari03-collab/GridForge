@@ -21,6 +21,7 @@ from core.protection.project_configuration import ProtectionProjectConfiguration
 
 from .project import ProjectContext
 from .project_presentation import ProjectPresentationCollection
+from .drawing_register import DrawingRegister
 
 ProjectLoader = Callable[[Path], LoadedProject]
 ProjectSaver = Callable[..., ProjectHistoryArchive | None]
@@ -130,6 +131,7 @@ class ProjectLifecycleService:
         self._context = context
         self._project_history: ProjectHistoryRecord | None = None
         self._project_history_archive: ProjectHistoryArchive | None = None
+        self._drawing_register: DrawingRegister | None = DrawingRegister.empty(context.project_id) if context is not None else None
         self._loader = loader
         self._saver = saver
         self._project_duplicator = project_duplicator
@@ -172,6 +174,45 @@ class ProjectLifecycleService:
 
     @property
     def context(self) -> ProjectContext | None: return self._context
+    @property
+    def drawing_register(self) -> DrawingRegister | None:
+        """Return the immutable register owned by the active project lifecycle."""
+        self._ensure_not_disposed()
+        return self._drawing_register
+
+    def replace_drawing_register(self, expected: DrawingRegister, replacement: DrawingRegister, transaction: Any) -> DrawingRegister:
+        """Replace the active project's register inside the canonical command transaction."""
+        self._ensure_not_disposed()
+        context = self._require_context()
+        if not isinstance(expected, DrawingRegister) or not isinstance(replacement, DrawingRegister):
+            raise TypeError("Drawing Register replacement requires immutable DrawingRegister values.")
+        if not hasattr(transaction, "record_undo") or not callable(transaction.record_undo):
+            raise TypeError("transaction must support canonical undo registration.")
+        if self._drawing_register is not expected:
+            raise RuntimeError("Drawing Register changed since command preparation.")
+        if replacement.project_id != context.project_id or expected.project_id != context.project_id:
+            raise ValueError("Drawing Register replacement belongs to a different active project.")
+        if replacement == expected:
+            raise ValueError("Drawing Register replacement must change the current value.")
+        previous = self._drawing_register
+        project_id, generation, network = context.project_id, self._activation_generation, self._network
+        self._drawing_register = replacement
+
+        def undo() -> None:
+            if (
+                self._context is None or self._context.project_id != project_id
+                or self._activation_generation != generation or self._network is not network
+                or self._drawing_register is not replacement
+            ):
+                raise RuntimeError("Stale Drawing Register undo rejected.")
+            self._drawing_register = previous
+
+        try:
+            transaction.record_undo(undo)
+        except BaseException:
+            self._drawing_register = previous
+            raise
+        return replacement
     @property
     def project_history_archive(self) -> ProjectHistoryArchive | None:
         return self._project_history_archive
@@ -248,6 +289,7 @@ class ProjectLifecycleService:
         self._context = None
         self._project_history = None
         self._project_history_archive = None
+        self._drawing_register = None
         self._network = None
         self._presentation = None
         self._protection_saved_snapshot = None
@@ -738,6 +780,9 @@ class ProjectLifecycleService:
         context = self._require_context()
         starting_generation = self._activation_generation
         starting_network = self._network
+        drawing_register_snapshot = self._drawing_register
+        if not isinstance(drawing_register_snapshot, DrawingRegister) or drawing_register_snapshot.project_id != context.project_id:
+            raise RuntimeError("Active Drawing Register is missing or belongs to a different project.")
         if self._saver is None:
             raise RuntimeError("Project persistence saver is not configured.")
         target = self._normalize_path(path) if path is not None else context.path
@@ -811,6 +856,7 @@ class ProjectLifecycleService:
         saver_snapshot_arguments["project_history"] = self._project_history
         saver_snapshot_arguments["project_history_archive"] = self._project_history_archive
         saver_snapshot_arguments["history_parent_revision_ids"] = history_parent_revision_ids
+        saver_snapshot_arguments["drawing_register"] = drawing_register_snapshot
         saved_history = self._saver(*saver_arguments, **saver_snapshot_arguments)
         # A saver/serializer may call back into Application and activate another
         # project synchronously. Never let this save clean documents or rewrite
@@ -825,6 +871,8 @@ class ProjectLifecycleService:
                 "Project activation changed during save; the saved snapshot was not "
                 "applied to the active project's baseline."
             )
+        if self._drawing_register is not drawing_register_snapshot:
+            raise RuntimeError("Drawing Register changed during save; persisted project baseline was not advanced.")
         if saved_history is not None:
             if not isinstance(saved_history, ProjectHistoryArchive):
                 raise TypeError("Project saver must return ProjectHistoryArchive or None.")
@@ -984,6 +1032,7 @@ class ProjectLifecycleService:
         old_context = self._context
         old_project_history = self._project_history
         old_project_history_archive = self._project_history_archive
+        old_drawing_register = self._drawing_register
         old_network = self._network
         old_presentation = self._presentation
         old_generation = self._activation_generation
@@ -1044,6 +1093,16 @@ class ProjectLifecycleService:
             self._context = context
             self._project_history = loaded.project_history if loaded is not None else None
             self._project_history_archive = loaded.project_history_archive if loaded is not None else None
+            candidate_drawing_register = (
+                loaded.drawing_register if loaded is not None and loaded.drawing_register is not None
+                else DrawingRegister.empty(context.project_id) if context is not None else None
+            )
+            if context is not None and (
+                not isinstance(candidate_drawing_register, DrawingRegister)
+                or candidate_drawing_register.project_id != context.project_id
+            ):
+                raise ValueError("Candidate Drawing Register is missing or belongs to a different project.")
+            self._drawing_register = candidate_drawing_register
             self._activation_generation = next_generation
             self._protection_saved_snapshot = candidate_protection_snapshot
             self._state = "ACTIVE" if context is not None else "NO_PROJECT"
@@ -1067,6 +1126,7 @@ class ProjectLifecycleService:
             self._context = old_context
             self._project_history = old_project_history
             self._project_history_archive = old_project_history_archive
+            self._drawing_register = old_drawing_register
             self._activation_generation = old_generation
             self._protection_saved_snapshot = old_protection_saved_snapshot
 
