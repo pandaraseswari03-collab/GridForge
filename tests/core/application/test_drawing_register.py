@@ -69,3 +69,41 @@ def test_drawing_register_compensation_removes_only_the_named_record():
     assert compensated.entries == ()
     assert register.entries == (entry,)
     assert compensated.without_entry(entry.record_id) is compensated
+
+
+def test_project_package_round_trips_the_drawing_register(tmp_path):
+    from core.application.project import ProjectContext
+    from core.persistence.project_persistence import ProjectPersistenceService
+    from core.network import Network
+
+    context = ProjectContext(project_id="project-1", name="Project", path=None)
+    register = DrawingRegister.empty("project-1").with_entry(_entry())
+    package = tmp_path / "Project.gridforge"
+
+    persistence = ProjectPersistenceService()
+    persistence.save(
+        context,
+        Network(),
+        path=package,
+        drawing_register=register,
+    )
+
+    loaded = persistence.load(package)
+    assert loaded.drawing_register == register.to_dict()
+
+
+def test_project_package_rejects_a_drawing_register_from_another_project(tmp_path):
+    from core.application.project import ProjectContext
+    from core.persistence.project_persistence import ProjectPersistenceError, ProjectPersistenceService
+    from core.network import Network
+
+    context = ProjectContext(project_id="project-1", name="Project", path=None)
+    register = DrawingRegister.empty("project-2")
+
+    with pytest.raises(ProjectPersistenceError, match="different project"):
+        ProjectPersistenceService().save(
+            context,
+            Network(),
+            path=tmp_path / "Project.gridforge",
+            drawing_register=register,
+        )
