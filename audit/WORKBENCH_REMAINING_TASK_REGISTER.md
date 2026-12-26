@@ -2042,3 +2042,18 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete multi-hop route commissioning, cross-canvas trace/highlight, schedules/export and save/close/reopen acceptance.
 
 **Boundary:** UI source authoring only was transferred in this slice. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or engineering checks were run.
+
+
+## 2026-12-26 — CAD-03A/03B project-scoped Drawing Register
+
+- [x] Establish immutable DrawingRegister / DrawingRegisterEntry Application value contract with strict schema-v1 serialization, project provenance, stable record identity, unique drawing-number/revision identity, deterministic ordering, idempotent insertion and exact-record compensation.
+- [x] Integrate the optional drawing_register member into canonical .gridforge ProjectPersistenceService load/save and canonical-field validation. Existing packages without the member remain loadable; project ID mismatch or malformed register data is rejected.
+- [x] Add the register to LoadedProject and the existing ProjectLifecycleService save snapshot contract. Save uses one immutable project/activation-generation snapshot and revalidates it after persistence I/O.
+- [x] Install the loaded/new project's register inside the existing Application project-state activation transaction; activation rollback restores the exact prior register value.
+- [x] Project clone/fork uses the existing recursive canonical project-identity rebind, including Drawing Register and entry project IDs; no second persistence mechanism was introduced.
+- [x] Add source regression cases for project package round-trip and cross-project rejection. Tests are source artifacts only and have not been executed.
+- [ ] CAD-03C: add the canonical Application command/handler with CommandManager transaction undo/redo; connect DWG export commit/compensation callbacks to that command, not direct register mutation.
+- [ ] Add an Application read projection and Drawing Register workspace surface.
+- [ ] Complete issue/approval workflow, multi-page drawing lifecycle, CAD-to-Panel Design integration and authorized runtime/GUI acceptance.
+
+Architecture boundary: ProjectPersistenceService remains the only .gridforge package writer; ProjectLifecycleService remains the single project activation/save coordinator; immutable register values are held by Application. SLDDocument remains presentation-only and DWG export remains a plugin workflow. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
