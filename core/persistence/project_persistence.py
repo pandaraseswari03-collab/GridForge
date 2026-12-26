@@ -22,6 +22,7 @@ from uuid import uuid4
 from core.analysis.dynamic_model_association import DynamicMachineModelAssociation
 from core.application.project import ProjectContext
 from core.application.configuration_review import ConfigurationReviewRecord
+from core.application.drawing_register import DrawingRegister
 from core.application.control_fbd_layout import ControlFBDLayout
 from core.application.control_runtime_state import ControlRuntimeStateSnapshot
 from core.application.ct_commissioning import CTCommissioningEvidence
@@ -106,6 +107,7 @@ class LoadedProject:
     project_history: ProjectHistoryRecord | None = None
     project_history_archive: ProjectHistoryArchive | None = None
     control_runtime_state: Mapping[str, Any] | None = None
+    drawing_register: DrawingRegister | None = None
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -380,6 +382,15 @@ class ProjectPersistenceService:
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid persisted engineering report catalog: {exc}") from exc
 
+        try:
+            drawing_register = DrawingRegister.from_dict(
+                project.get("drawing_register", DrawingRegister.empty(project_id).to_dict())
+            )
+            if drawing_register.project_id != project_id:
+                raise ValueError("Drawing Register project_id does not match project metadata.")
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted Drawing Register: {exc}") from exc
+
         context = ProjectContext(project_id=project_id, name=name, path=package)
         self._validate_project_state(
             context, network, presentation, presentation_collection,
@@ -397,6 +408,7 @@ class ProjectPersistenceService:
             control_configuration=control_configuration,
             control_fbd_layout=control_fbd_layout.to_dict(),
             control_runtime_state=(control_runtime_state.to_dict() if control_runtime_state is not None else None),
+            drawing_register=drawing_register,
             control_signal_mapping=control_signal_mapping,
             draft_network=draft_network,
             draft_network_collection=draft_network_collection,
@@ -594,7 +606,8 @@ class ProjectPersistenceService:
              control_fbd_layout: Mapping[str, Any] | None = None,
              project_history: ProjectHistoryRecord | None = None,
              project_history_archive: ProjectHistoryArchive | None = None,
-             history_parent_revision_ids: tuple[str, ...] | None = None) -> ProjectHistoryArchive:
+             history_parent_revision_ids: tuple[str, ...] | None = None,
+             drawing_register: DrawingRegister | Mapping[str, Any] | None = None) -> ProjectHistoryArchive:
         if path is None:
             path = presentation
             presentation = None
@@ -611,6 +624,14 @@ class ProjectPersistenceService:
         report_identities = [item.to_json() for item in engineering_report_documents]
         if len(report_identities) != len(set(report_identities)):
             raise ProjectPersistenceError("engineering_report_documents contains duplicate report identities.")
+        if drawing_register is None:
+            drawing_register = DrawingRegister.empty(context.project_id)
+        elif isinstance(drawing_register, Mapping):
+            drawing_register = DrawingRegister.from_dict(drawing_register)
+        if not isinstance(drawing_register, DrawingRegister):
+            raise TypeError("drawing_register must be a DrawingRegister or its canonical mapping.")
+        if drawing_register.project_id != context.project_id:
+            raise ProjectPersistenceError("Drawing Register project_id does not match the project being saved.")
         if not isinstance(network, Network):
             raise TypeError("network must be a Network.")
         if draft_network is not None and draft_network_collection is not None:
@@ -853,6 +874,7 @@ class ProjectPersistenceService:
             "engineering_reports": [
                 item.to_dict() for item in sorted(engineering_report_documents, key=lambda item: item.to_json())
             ],
+            "drawing_register": drawing_register.to_dict(),
         }
         if protection_snapshot is not None:
             project["protection"] = protection_snapshot.to_dict()
@@ -1646,7 +1668,7 @@ class ProjectPersistenceService:
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
             "configuration_reviews", "acquisition_profiles", "sampling_filter_profiles",
             "ct_transient_models", "ct_commissioning_evidence", "protection_runtime_state",
-            "control_fbd_layout", "control_runtime_state", "engineering_reports", "history", "history_archive",
+            "control_fbd_layout", "control_runtime_state", "engineering_reports", "drawing_register", "history", "history_archive",
         }
         unknown = sorted(set(project) - allowed)
         if unknown:
