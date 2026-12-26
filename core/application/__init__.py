@@ -62,6 +62,7 @@ from .solver_provider import (
     SolverSynchronizationError,
 )
 from .configuration_review import ConfigurationReviewRecord
+from .drawing_register import DrawingRegister, DrawingRegisterEntry
 from .bootstrap import create_application, recover_application
 from .dynamic_control_cycle import DynamicControlCycleResult, DynamicControlCycleService
 from .control_cycle import ControlCycleResult, ControlCycleService, ControlDiagnostic
