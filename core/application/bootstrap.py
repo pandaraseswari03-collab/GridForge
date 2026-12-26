@@ -1772,6 +1772,7 @@ def create_application(
         project_history=None,
         project_history_archive=None,
         history_parent_revision_ids=None,
+        drawing_register=None,
     ):
         if not isinstance(control_snapshot, tuple) or len(control_snapshot) != 7:
             raise RuntimeError("Project save requires captured Control configuration, mapping, FBD layout and runtime-state snapshots.")
@@ -1812,6 +1813,7 @@ def create_application(
             project_history=project_history,
             project_history_archive=project_history_archive,
             history_parent_revision_ids=history_parent_revision_ids,
+            drawing_register=drawing_register,
             engineering_report_documents=tuple(
                 item for item in application.read_engineering_report_catalog(include_stale=True)
                 if item.project_id == context.project_id
