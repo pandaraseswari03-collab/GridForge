@@ -289,6 +289,7 @@ class ProjectLifecycleService:
         self._context = None
         self._project_history = None
         self._project_history_archive = None
+        self._drawing_register = None
         self._network = None
         self._presentation = None
         self._protection_saved_snapshot = None
