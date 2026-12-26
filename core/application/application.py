@@ -273,6 +273,7 @@ class Application:
         self._study_service.set_result_scope_validator(self._study_result_scope_is_current)
         self._study_service.register("protection", ProtectionStudyHandler(self))
         self._study_cases: dict[UUID, StudyCaseDefinition] = {}
+        self._drawing_register: Any | None = None
         self._study_result_archive: Any | None = None
         self._study_read_service = StudyReadService(
             self._study_service,
@@ -338,6 +339,11 @@ class Application:
     def terminal_roles_by_type(self) -> Mapping[str, tuple[str, ...]]:
         """Return the immutable Core-derived terminal-role contract."""
         return self.TERMINAL_ROLES_BY_TYPE
+
+    @property
+    def drawing_register(self):
+        """Return the immutable Drawing Register for the active project, if any."""
+        return self._drawing_register
 
     @property
     def integrity_state(self) -> str:
