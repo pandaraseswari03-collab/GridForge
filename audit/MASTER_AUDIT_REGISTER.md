@@ -2779,3 +2779,13 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 | GF-MASTER-0156 | SH-11 / Qt composition | Control workspace focus ownership | `ControlWorkspace` registered a focus sequence ending in an Inspector widget constructed without a parent and mounted later by the shared editor composition | MEDIUM | REMEDIATED — VERIFICATION DEFERRED | Cross-window `QWidget.setTabOrder` registration could emit a Qt warning and leave keyboard traversal inconsistent | Focus order must be assigned only among widgets in the same top-level window; shared-region controls belong to composition-level ordering | Yes |
 
 | GF-MASTER-0157 | SH-11 / Qt composition | Library branch editor layout ownership | `_branch_editor_form` was constructed with `_branch_editor` as parent and then added to a second `QVBoxLayout` on that widget | MEDIUM | REMEDIATED — VERIFICATION DEFERRED | Qt attempted to install a second layout and reparent an already-owned `QFormLayout`, producing both reported layout warnings | Each QWidget must have one top-level layout; nested form layouts must be parentless until inserted exactly once | Yes |
+
+
+## GF-MASTER-0179 — CAD-01 explicit DWG host activation — SOURCE CORRECTED, ACCEPTANCE OPEN
+
+- Added `compose_dwg_export_workflow()` as the only opt-in composition path for the DWG plugin. It uses the existing `EngineeringPluginHost`, requires an explicit `DWGExportConfiguration` and a host-owned plan-builder factory, and compensates plugin activation if workflow construction fails.
+- Exposed paired `dwg_export_configuration` / `dwg_plan_builder_factory` inputs through `build_application()` and `main()`. Recovery candidates inherit the same approved configuration/factory rather than silently losing or inventing CAD dependencies.
+- The factory is responsible for binding immutable, revision-consistent SLD/Control snapshots, reviewed coordinate transforms, and approved entity builders. The composition root does not invent an ODA path, symbol catalogue, or coordinate mapping.
+- Normal startup remains fail-closed when the host supplies neither argument. The Drawing Manager export button therefore remains disabled until the host provides both.
+- Remaining: supply actual approved production ODA executable and SymbolRegistry; supply reviewed SLD/Control plan-builder implementation; execute focused tests and complete Qt, ODA, persistence, recovery and independent CAD interoperability acceptance.
+- Verification: source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA, persistence, recovery or interoperability checks were executed.
