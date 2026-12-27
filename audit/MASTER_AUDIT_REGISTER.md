@@ -1,3 +1,11 @@
+
+## GF-MASTER-0189 — CAD Drawing Manager UI regression coverage — TEST SOURCE ADDED, ACCEPTANCE OPEN
+
+- Added UI regression source for the Libraries workspace Drawing Manager button and captured project scope.
+- Added tests for stale-row invalidation during search, project-scope revalidation before export, and stale source-navigation/removal actions that must not dispatch against an invalid Drawing Register snapshot.
+- Removed a duplicate shadowed artifact-preservation test definition from `tests/ui/test_drawing_register_workspace.py`.
+- The canonical Drawing Manager implementation and fail-closed project-scope/action guards are already present on the latest continuation head; this contribution adds regression coverage only and does not duplicate production code.
+- Verification: source fetch-back only. Tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA and persistence checks were not run. Acceptance remains open.
 ## GF-MASTER-0188 — CAD-03G Drawing Manager action-error scope invalidation — SOURCE INTEGRATED, ACCEPTANCE OPEN
 
 - Integrated Panda PR #2086's shared `_report_action_error()` handler into the current Drawing Manager. Export, source-navigation and record-removal exceptions now invalidate the project-scoped view when the current project/generation differs or the Application error indicates a scope/project change.
