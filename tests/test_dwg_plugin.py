@@ -3,7 +3,13 @@ from types import SimpleNamespace
 import pytest
 
 from core.plugin_sdk import SUPPORTED_PLUGIN_API_VERSION, EngineeringPluginHost
-from plugins.dwg_export import DWGExportConfiguration, DWGExportPlugin, PLUGIN_DESCRIPTOR, SymbolRegistry
+from plugins.dwg_export import (
+    DWGExportConfiguration,
+    DWGExportPlugin,
+    PLUGIN_DESCRIPTOR,
+    SymbolRegistry,
+    compose_dwg_export_workflow,
+)
 
 
 def test_dwg_export_plugin_has_stable_engineering_plugin_descriptor():
@@ -77,3 +83,56 @@ def test_dwg_export_plugin_uses_canonical_host_activation_and_teardown(tmp_path)
     assert host.active_plugin_ids == ()
     with pytest.raises(RuntimeError, match="not active"):
         _ = plugin.export_service
+
+
+
+def test_dwg_workflow_composition_uses_explicit_host_configuration_and_builder_factory(tmp_path):
+    executable = tmp_path / "oda-file-converter"
+    executable.write_text("configured test executable", encoding="utf-8")
+    executable.chmod(0o755)
+    application = object()
+    host = EngineeringPluginHost(application)
+    configuration = DWGExportConfiguration(
+        executable=executable,
+        symbol_registry=SymbolRegistry(),
+    )
+    received = []
+
+    def factory(actual_application):
+        received.append(actual_application)
+        return lambda _drawing_type, _profile: None
+
+    plugin, workflow = compose_dwg_export_workflow(
+        host,
+        application=application,
+        configuration=configuration,
+        plan_builder_factory=factory,
+    )
+
+    assert received == [application]
+    assert plugin.plugin_id in host.active_plugin_ids
+    assert plugin.configuration is configuration
+    assert workflow is not None
+
+    host.shutdown_all()
+    assert host.active_plugin_ids == ()
+
+
+def test_dwg_workflow_composition_compensates_plugin_activation_when_factory_fails(tmp_path):
+    executable = tmp_path / "oda-file-converter"
+    executable.write_text("configured test executable", encoding="utf-8")
+    executable.chmod(0o755)
+    host = EngineeringPluginHost(object())
+
+    with pytest.raises(TypeError, match="return a callable plan builder"):
+        compose_dwg_export_workflow(
+            host,
+            application=object(),
+            configuration=DWGExportConfiguration(
+                executable=executable,
+                symbol_registry=SymbolRegistry(),
+            ),
+            plan_builder_factory=lambda _application: None,
+        )
+
+    assert host.active_plugin_ids == ()
