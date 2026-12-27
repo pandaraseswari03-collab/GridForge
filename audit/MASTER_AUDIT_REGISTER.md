@@ -1,5 +1,13 @@
 ## GF-MASTER-0183 — PR #1628 dynamic contract compatibility correction
 
+## GF-MASTER-0180 — CAD Drawing Manager GUI stale-scope hardening — SOURCE CORRECTED, ACCEPTANCE OPEN
+
+- The existing Drawing Manager is exposed from the Libraries Drawing Register page and the canonical Tools → General → CAD Export action; it reads the Application Drawing Register projection and does not own project truth.
+- Corrected a stale-view defect: `_populate()` previously retained cached rows if the project activation generation changed while the dialog remained open. Scope/read failure now clears cached entries, visible rows and details, then disables source navigation, record removal and export actions.
+- Selection-detail rendering now independently verifies the dialog's captured project scope. The New DWG Export action re-reads the Drawing Register snapshot immediately before opening the export dialog, preventing a stale manager instance from starting export against a different active project generation.
+- Added UI regression source for Libraries-button launch, stale-row invalidation during search, and export scope revalidation. Removed a duplicate shadowed test definition.
+- Verification: source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA or persistence checks were executed. Runtime and engineer-journey acceptance remain open.
+
 PR #1628 was reconciled selectively. Current physical instrumentation source and schedules remain authoritative. Plugin interoperability contracts were added. The candidate dynamic assembly files were not retained because they target the obsolete `DynamicStateComponent` API and conflict with the current versioned typed-identity/equilibrium contract. Production generator/load/motor/transformer transient integration remains OPEN. No numerical or runtime acceptance is claimed.
 
 ## GF-MASTER-0182 — PR #1682 source reconciliation status correction
