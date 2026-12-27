@@ -10,6 +10,37 @@ from core.application.results import ApplicationResult
 from core.cad.drawing_register import DrawingRegister, DrawingRegisterEntry
 
 SET_DRAWING_REGISTER = "application.drawing_register.replace"
+_GOVERNED_DRAWING_STATUSES = frozenset({"Approved", "As Built"})
+
+
+def _validate_generic_register_transition(
+    expected_register: DrawingRegister,
+    replacement_register: DrawingRegister,
+) -> None:
+    """Keep governed issue states outside the generic reversible replacement path.
+
+    Approved/as-built records are immutable through ordinary add/remove/replace
+    commands. A future dedicated approval command must supply authenticated
+    reviewer authorization and append-only approval evidence.
+    """
+    expected = {entry.record_id: entry for entry in expected_register.entries}
+    replacement = {entry.record_id: entry for entry in replacement_register.entries}
+
+    for record_id, previous in expected.items():
+        if previous.status in _GOVERNED_DRAWING_STATUSES:
+            if replacement.get(record_id) != previous:
+                raise ValueError(
+                    "Approved and As Built Drawing Register records are immutable "
+                    "through generic replacement; use the governed approval/sign-off workflow."
+                )
+
+    for record_id, current in replacement.items():
+        if current.status in _GOVERNED_DRAWING_STATUSES:
+            if expected.get(record_id) != current:
+                raise ValueError(
+                    "Generic Drawing Register commands cannot assign Approved or As Built; "
+                    "use the governed approval/sign-off workflow."
+                )
 
 
 class SetDrawingRegisterCommand(ReversibleCommand):
@@ -32,6 +63,7 @@ class SetDrawingRegisterCommand(ReversibleCommand):
             raise ValueError("Drawing Register replacement must change the current value.")
         if expected_register.project_id != replacement_register.project_id:
             raise ValueError("Drawing Register replacement cannot change project ownership.")
+        _validate_generic_register_transition(expected_register, replacement_register)
         super().__init__(
             command_type=SET_DRAWING_REGISTER,
             payload={
