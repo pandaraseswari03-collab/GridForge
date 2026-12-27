@@ -2611,3 +2611,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Execute regression tests, Qt interaction journeys, export publication/compensation/recovery, persistence round-trip and engineer GUI acceptance in an authorized environment.
 - [ ] Implement authenticated reviewer identity/authorization, revision-bound append-only approval evidence, governed rework/re-issue, multi-page CAD authoring/import and CAD-to-Panel Design integration.
 - **Verification:** source fetch-back/static inspection only. Tests are present but unexecuted; no imports, compilation, CI/workflows, startup, runtime, GUI, ODA, persistence or numerical checks are claimed.
+
+## 2026-12-27 — CAD-01 DWG foundation regression restoration and snapshot adapter correction
+
+- [x] Restore the 18 focused DWG regression modules from Madhuri PR #19 under the current canonical tests tree.
+- [x] Correct ApplicationDrawingSnapshotAdapter so it does not require a project_id field absent from NetworkReadModel; retain Application lifecycle project identity, revision and activation-generation fences.
+- [x] Update atomic publication tests for the current exclusive no-overwrite behavior.
+- [x] Update Control snapshot tests to supply explicit fingerprint-reviewed ControlCoordinateTransform mappings.
+- [ ] Execute restored DWG foundation tests and the new Application Drawing Register / UI tests in an authorized verification environment.
+- [ ] Validate actual ODA publication, round-trip integrity, failure recovery, Application commit/compensation and project persistence.
+- **Verification:** source fetch-back/static inspection only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA or persistence checks were run.
