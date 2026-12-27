@@ -2738,3 +2738,32 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Redundant constructor-level panel injection was removed; set_region_widgets() remains the single canonical region-injection authority. No duplicate widgets or state owners were added.
 - Remaining: per-image rendered comparison, density/proportion/toolbar/table/chart fidelity, interaction comparison and authorized GUI acceptance across all 54 unique references.
 - Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## GF-MASTER-0170 — CAD Drawing Register read projection and source-document navigation — SOURCE INTEGRATED, ACCEPTANCE OPEN
+- **Read-side authority:** immutable project/activation-scoped DrawingRegisterReadModel is exposed by Application.read_drawing_register(); DrawingRegisterChanged is published through the existing Application semantic event path for execute, undo and redo.
+- **Engineer workspace:** Libraries exposes a read-only Drawing Register tab with issue identity, title-block, source and artifact-integrity provenance; the view refreshes through the canonical ApplicationEventBus.
+- **Source navigation:** the selected record's explicit source_document_id is resolved through ProjectWorkspaceApplicationAdapter.activate_document_for_project(project_id, activation_generation, document_id). The adapter validates current Application/workspace project identity, activation generation, exact DocumentManager identity, SLDDocument type and project ownership before reusing the canonical document transition and its dirty-draft guard/rollback path. No file/path/name inference or duplicate document manager is introduced.
+- **Regression source:** read projection/event/history, Libraries navigation, exact source handoff, missing identity, stale generation, foreign project and non-SLD rejection tests are present but unexecuted.
+- **Remaining:** governed approval/sign-off workflow, multi-page drawing authoring, CAD-to-Panel Design integration, persistence/Qt runtime and engineer acceptance.
+- **Verification:** source fetch-back/static review only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## GF-MASTER-0171 — CAD Drawing Register governed-status guard — PARTIAL; APPROVAL BLOCKED
+- Generic reversible `SetDrawingRegisterCommand` cannot add/promote records to `Approved` or `As Built`, nor modify/remove existing records in those statuses.
+- Existing governed-status records may be preserved unchanged while unrelated non-governed entries are added.
+- DWG publication remains limited to `Preliminary` / `For Review`; export success is not approval.
+- Regression source added for promotion, mutation, removal and preservation cases; not executed.
+- **Approval remains blocked:** shared authenticated user roles/access control (UTIL-011), trusted issuer identity, reviewer/author independence, project-scoped capabilities, revision-bound evidence and durable append-only approval audit storage are not established. Do not accept display names or caller-supplied actor strings as authorization.
+- Status: PARTIAL / BLOCKED. No authenticated sign-off, approval UI or runtime acceptance is claimed.
+- Verification: source fetch-back/static inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+## GF-MASTER-0174 — CAD-03H Drawing Manager GUI — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Added a dedicated project-scoped Drawing Manager dialog launched from the Libraries Drawing Register tab.
+- The dialog reads only Application.read_drawing_register(), captures project ID and activation generation, and rejects stale project scope before refresh, source navigation or mutation.
+- Searchable register table and detail inspector expose drawing identity, title block, revision/status, source document/revision, export identity, artifact path, byte size, SHA-256 and backend.
+- Exact SLD navigation uses the explicit source_document_id and the existing composition-owned project-document activation callback; no path/name/source-ID inference is used.
+- Record removal requires operator confirmation and dispatches through Application.drawing_register_service.remove_entry(), hence the existing reversible Application command. The GUI disables removal for Approved/As Built and the Application command guard remains authoritative. Referenced DWG files are never deleted.
+- Regression source covers dialog inspection and command-backed removal; tests are not executed.
+- **Remaining:** expose create/new-revision actions only when bound to the verified DWG export workflow; this dialog does not fabricate export evidence. Qt GUI, project-switch, undo/redo and persistence acceptance remain open.
+- **Verification:** source fetch-back/static inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
