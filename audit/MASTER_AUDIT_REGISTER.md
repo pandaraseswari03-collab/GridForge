@@ -2785,3 +2785,12 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Regression source covers dialog inspection and command-backed removal; tests are not executed.
 - **Remaining:** expose create/new-revision actions only when bound to the verified DWG export workflow; this dialog does not fabricate export evidence. Qt GUI, project-switch, undo/redo and persistence acceptance remain open.
 - **Verification:** source fetch-back/static inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## GF-MASTER-0175 — CAD Drawing Manager production navigation binding — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- ControlSurfaceHost now forwards the Drawing Register source-navigation handler to its owned LibraryWorkspaceView; main.py binds it to ProjectWorkspaceApplicationAdapter.activate_document_for_project after the canonical adapter is constructed.
+- The handler preserves exact project ID, activation generation and source_document_id and reuses canonical document activation, dirty-draft guard and rollback.
+- DrawingManagerDialog clears stale projected rows/details and disables source/removal actions when the captured project generation is no longer active.
+- Added regression source for dialog source navigation, host forwarding and stale project-generation handling; tests remain unexecuted.
+- Remaining: Qt GUI/project-switch/user-journey acceptance and create/new-revision actions bound to the verified DWG export workflow. CAD-03H source implementation is complete; acceptance remains open.
+- Verification: source fetch-back/static review only; no tests, imports, compilation, lint, CI/workflows, startup, runtime or GUI checks.
