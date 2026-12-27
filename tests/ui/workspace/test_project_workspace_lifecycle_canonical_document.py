@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 from core.application import Application
 from core.application.bootstrap import create_application
 from core.network.network import Network
@@ -160,3 +162,61 @@ def test_document_replacement_preserves_manager_owned_dirty_state():
     assert manager.get("document-B") is replacement
     assert manager.is_dirty("document-B")
     assert not replacement.modified
+
+
+
+def test_source_document_activation_requires_exact_project_generation_and_sld_identity():
+    from ui.workspace.document import Document
+
+    application = create_application(Network())
+    lifecycle = ProjectWorkspaceLifecycle(_WorkspaceControllerStub())
+    adapter = ProjectWorkspaceApplicationAdapter(application, lifecycle)
+    source = SLDDocument("project-1:sld-source", project_id="project-1", name="Source SLD")
+    adapter.new_project(
+        name="GridForge Project",
+        project_id="project-1",
+        document=source,
+    )
+    generation = application.project_lifecycle.activation_generation
+    other = adapter.new_sld_document("Other SLD")
+    assert lifecycle.document is other
+
+    activated = adapter.activate_document_for_project(
+        "project-1",
+        generation,
+        "project-1:sld-source",
+    )
+
+    assert activated.document is source
+    assert lifecycle.document is source
+    assert application.presentation is source
+
+    with pytest.raises(RuntimeError, match="stale"):
+        adapter.activate_document_for_project(
+            "project-1",
+            generation + 1,
+            "project-1:sld-source",
+        )
+
+    foreign = SLDDocument("project-2:sld", project_id="project-2", name="Foreign SLD")
+    lifecycle.documents.register(foreign)
+    with pytest.raises(ValueError, match="belonging to the active project"):
+        adapter.activate_document_for_project(
+            "project-1",
+            generation,
+            "project-2:sld",
+        )
+
+    generic = Document(
+        "project-1:generic",
+        "report",
+        project_id="project-1",
+        name="Not an SLD",
+    )
+    lifecycle.documents.register(generic)
+    with pytest.raises(ValueError, match="not an SLD document"):
+        adapter.activate_document_for_project(
+            "project-1",
+            generation,
+            "project-1:generic",
+        )
