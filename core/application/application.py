@@ -86,7 +86,7 @@ from .event_bus import ApplicationEventBus
 from .events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkCommitted,
     NetworkChanged, ProjectClosed, ProjectLoaded, ProjectSaved, ProjectTransitionFailed,
-    SLDPresentationChanged, TopologyChanged, ProtectionChanged,
+    SLDPresentationChanged, TopologyChanged, ProtectionChanged, DrawingRegisterChanged,
     MeasurementChannelChanged, CTTransientModelChanged, InstrumentationWiringChanged,
     ValidationChanged, DraftChanged, StudyCaseCreated, StudyCaseUpdated,
     SimpleWireConnectionCreated, SimpleWireConnectionRemoved,
@@ -97,7 +97,7 @@ from .project_lifecycle import ProjectLifecycleService
 from .project_transition import ProjectTransitionDecision, ProjectTransitionRequired
 from .recovery import ApplicationRecoveryStatus
 from .recovery_artifacts import RecoveryArtifactStore
-from .read_models import (ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelBindingCommissioningReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
+from .read_models import (DrawingRegisterEntryReadModel, DrawingRegisterReadModel, ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelBindingCommissioningReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
 from .read_service import MeasurementChannelReadService, ProtectionReadService, ReadService, StudyReadService
 from .study_result_export import StudyResultExportService
 from .results import ApplicationResult
@@ -9386,6 +9386,49 @@ class Application:
                 elements=tuple(self._with_configuration_review(item) for item in network.elements),
             )
 
+    def read_drawing_register(self) -> DrawingRegisterReadModel:
+        """Return a detached immutable snapshot of the active project's Drawing Register."""
+        lifecycle = self.project_lifecycle
+        if not lifecycle.has_project or lifecycle.state != "ACTIVE":
+            raise RuntimeError("Drawing Register reads require an active project.")
+        with self._execution_lock:
+            context = lifecycle.context
+            register = lifecycle.drawing_register
+            generation = lifecycle.activation_generation
+            if context is None or register is None or register.project_id != context.project_id:
+                raise RuntimeError("The active project's Drawing Register is unavailable or mismatched.")
+            entries = tuple(
+                DrawingRegisterEntryReadModel(
+                    record_id=item.record_id,
+                    project_id=item.project_id,
+                    drawing_type=item.drawing_type,
+                    drawing_number=item.drawing_number,
+                    title=item.title,
+                    discipline=item.discipline,
+                    revision=item.revision,
+                    status=item.status,
+                    sheet_size=item.sheet_size,
+                    scale=item.scale,
+                    export_id=item.export_id,
+                    source_revision=item.source_revision,
+                    output_location=item.output_location,
+                    format=item.format,
+                    entity_count=item.entity_count,
+                    backend_id=item.backend_id,
+                    artifact_size=item.artifact_size,
+                    artifact_sha256=item.artifact_sha256,
+                    source_kind=item.source_kind,
+                    source_id=item.source_id,
+                    source_document_id=item.source_document_id,
+                )
+                for item in sorted(register.entries, key=lambda value: value.record_id)
+            )
+            return DrawingRegisterReadModel(
+                project_id=context.project_id,
+                activation_generation=generation,
+                entries=entries,
+            )
+
     def read_phase_domain_conductor_graph(self) -> PhaseDomainConductorNetwork:
         """Return an immutable, project-scoped snapshot of the physical conductor graph.
 
@@ -10295,6 +10338,30 @@ class Application:
                 project_id=project_id,
                 activation_generation=activation_generation,
                 changed_collections=changed_collections,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+                metadata=metadata,
+            ))
+            return
+        if command.command_type == "application.drawing_register.replace":
+            expected_register = command.payload.get("expected_register")
+            replacement_register = command.payload.get("replacement_register")
+            if expected_register is None or replacement_register is None:
+                raise RuntimeError("Drawing Register semantic event lacks immutable before/after snapshots.")
+            expected_entries = {item.record_id: item for item in expected_register.entries}
+            replacement_entries = {item.record_id: item for item in replacement_register.entries}
+            changed_record_ids = tuple(sorted(
+                record_id
+                for record_id in expected_entries.keys() | replacement_entries.keys()
+                if expected_entries.get(record_id) != replacement_entries.get(record_id)
+            ))
+            resulting_register = expected_register if operation == "undo" else replacement_register
+            self._event_bus.publish(DrawingRegisterChanged(
+                operation=operation,
+                project_id=project_id,
+                activation_generation=activation_generation,
+                entry_count=len(resulting_register.entries),
+                changed_record_ids=changed_record_ids,
                 correlation_id=command.correlation_id,
                 causation_id=command.causation_id,
                 metadata=metadata,
