@@ -28,9 +28,10 @@ from ui.core.qt import (
     Signal,
 )
 from core.application.errors import ApplicationError
+from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged, NetworkCommitted,
-    ProjectClosed, ProjectLoaded,
+    ProjectClosed, ProjectLoaded, DrawingRegisterChanged,
 )
 
 
@@ -65,9 +66,11 @@ class LibraryWorkspaceView(QWidget):
         if tool_activation_handler is not None and not callable(tool_activation_handler):
             raise TypeError("tool_activation_handler must be callable or None.")
         self._tool_activation_handler = tool_activation_handler
+        self._drawing_source_document_navigation_handler: Any | None = None
+        self._drawing_export_handler: Any | None = None
         self._refreshing_project_inventory = False
         self._event_bus = getattr(application, "event_bus", None)
-        self._event_types = (ProjectLoaded, ProjectClosed, ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged, NetworkCommitted)
+        self._event_types = (ProjectLoaded, ProjectClosed, ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged, NetworkCommitted, DrawingRegisterChanged)
         self._event_callback = self._on_application_event
         self._refresh_requested.connect(self._refresh_from_event)
         self._subscriptions: list[tuple[type, Any]] = []
@@ -255,6 +258,52 @@ class LibraryWorkspaceView(QWidget):
         project_layout.addWidget(self._branch_editor)
         self._tabs.addTab(project_page, "Project Equipment")
 
+        self._drawing_register_table = QTableWidget(0, 8, self)
+        self._drawing_register_table.setAccessibleName("Project Drawing Register")
+        self._drawing_register_table.setAccessibleDescription(
+            "Read-only Application projection of issued drawings, revisions, issue status and source provenance."
+        )
+        self._drawing_register_table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._drawing_register_table.setHorizontalHeaderLabels(
+            ("Drawing Number", "Title", "Discipline", "Revision", "Status", "Type", "Source", "Format")
+        )
+        self._drawing_register_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._drawing_register_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._drawing_register_details = QListWidget(self)
+        self._drawing_register_details.setAccessibleName("Selected drawing issue details")
+        self._drawing_register_details.setAccessibleDescription(
+            "Read-only title-block, source-document, export and artifact-integrity provenance for the selected drawing."
+        )
+        self._drawing_register_details.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._open_drawing_source_document = QPushButton("Open Source SLD", self)
+        self._open_drawing_source_document.setAccessibleName("Open source SLD document")
+        self._open_drawing_source_document.setAccessibleDescription(
+            "Activate the exact source SLD document recorded by the selected Drawing Register entry."
+        )
+        self._open_drawing_source_document.setEnabled(False)
+        self._open_drawing_manager = QPushButton("Open Drawing Manager…", self)
+        self._open_drawing_manager.setAccessibleName("Open project Drawing Manager")
+        self._open_drawing_manager.setAccessibleDescription(
+            "Open the project-scoped Drawing Manager to inspect and maintain issued drawing records."
+        )
+        self._open_drawing_manager.setEnabled(False)
+        drawing_register_split = QSplitter(Qt.Orientation.Horizontal, self)
+        drawing_register_split.addWidget(self._drawing_register_table)
+        drawing_register_split.addWidget(self._drawing_register_details)
+        drawing_register_split.setStretchFactor(0, 3)
+        drawing_register_split.setStretchFactor(1, 2)
+        drawing_register_page = QWidget(self)
+        drawing_register_layout = QVBoxLayout(drawing_register_page)
+        drawing_register_layout.addWidget(QLabel(
+            "Issued drawing records are owned by the active project and exposed through the Application read model. "
+            "This workspace is read-only; issue, revision and approval changes must use governed Application workflows.",
+            drawing_register_page,
+        ))
+        drawing_register_layout.addWidget(drawing_register_split)
+        drawing_register_layout.addWidget(self._open_drawing_source_document)
+        drawing_register_layout.addWidget(self._open_drawing_manager)
+        self._tabs.addTab(drawing_register_page, "Drawing Register")
+
         self._status = QLabel("Library definitions are project-independent; project models are project-scoped.", self)
         self._status.setWordWrap(True)
         self._status.setAccessibleName("Engineering library status")
@@ -281,6 +330,9 @@ class LibraryWorkspaceView(QWidget):
         self._model_table.itemSelectionChanged.connect(self._show_model_details)
         self._provider_table.itemSelectionChanged.connect(self._show_provider_details)
         self._project_table.itemSelectionChanged.connect(self._show_project_details)
+        self._drawing_register_table.itemSelectionChanged.connect(self._show_drawing_register_details)
+        self._open_drawing_source_document.clicked.connect(self.open_selected_drawing_source_document)
+        self._open_drawing_manager.clicked.connect(self.open_drawing_manager)
         self._equipment_activate.clicked.connect(self.activate_selected_equipment)
         self._model_activate.clicked.connect(self.activate_selected_model)
         self._model_inspect_instances.clicked.connect(self.inspect_selected_model_instances)
@@ -413,12 +465,187 @@ class LibraryWorkspaceView(QWidget):
         self._model_table.resizeColumnsToContents()
         self._provider_table.resizeColumnsToContents()
         self._refresh_project_inventory()
+        self._refresh_drawing_register(query)
         self._status.setText(
             f"{len(self._definitions)} registered equipment definitions; "
             f"{self._model_table.rowCount()} expose engineering/model schemas; "
             f"{self._provider_table.rowCount()} simulation providers are registered. "
             "Definitions and provider metadata are read-only; project instance edits use Application commands."
         )
+
+    def _refresh_drawing_register(self, query: str) -> None:
+        self._open_drawing_source_document.setEnabled(False)
+        self._open_drawing_manager.setEnabled(False)
+        self._drawing_register_table.setRowCount(0)
+        self._drawing_register_details.clear()
+        scope = self._current_project_scope()
+        if scope[0] is None or scope[1] is None:
+            self._drawing_register_details.addItem("Open a project to inspect its Drawing Register.")
+            return
+        reader = getattr(self._application, "read_drawing_register", None)
+        if not callable(reader):
+            self._drawing_register_details.addItem("Application Drawing Register read projection is unavailable.")
+            return
+        try:
+            snapshot = reader()
+        except (ApplicationError, RuntimeError, TypeError, ValueError) as exc:
+            self._drawing_register_details.addItem(f"Drawing Register read failed: {exc}")
+            return
+        if (
+            getattr(snapshot, "project_id", None) != scope[0]
+            or getattr(snapshot, "activation_generation", None) != scope[1]
+        ):
+            self._drawing_register_details.addItem(
+                "The project changed while the Drawing Register was being read. Refresh to inspect the active project."
+            )
+            return
+        entries = tuple(getattr(snapshot, "entries", ()) or ())
+        self._open_drawing_manager.setEnabled(True)
+        for entry in entries:
+            searchable = " ".join((
+                entry.record_id, entry.drawing_number, entry.title, entry.discipline,
+                entry.revision, entry.status, entry.drawing_type, entry.source_kind or "",
+                entry.source_id or "", entry.source_document_id or "", entry.output_location,
+            )).casefold()
+            if query and query not in searchable:
+                continue
+            row = self._drawing_register_table.rowCount()
+            self._drawing_register_table.insertRow(row)
+            values = (
+                entry.drawing_number, entry.title, entry.discipline, entry.revision,
+                entry.status, entry.drawing_type.upper(),
+                entry.source_document_id or entry.source_id or "—", entry.format.upper(),
+            )
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(str(value))
+                if column == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, entry.record_id)
+                self._drawing_register_table.setItem(row, column, item)
+        self._drawing_register_table.resizeColumnsToContents()
+        if not entries:
+            self._drawing_register_details.addItem("No issued drawings are recorded for this project.")
+        elif self._drawing_register_table.rowCount() == 0:
+            self._drawing_register_details.addItem("No drawing records match the current search.")
+        self._drawing_register_details.addItem(
+            f"Project: {snapshot.project_id} | Activation: {snapshot.activation_generation} | "
+            f"Records: {len(entries)}"
+        )
+
+    def open_drawing_manager(self) -> None:
+        """Open the project-scoped manager over the canonical Application read model."""
+        if self._current_project_scope()[0] is None:
+            self._drawing_register_details.addItem("Open a project before launching Drawing Manager.")
+            return
+        dialog = DrawingManagerDialog(
+            self._application,
+            source_document_navigation_handler=self._drawing_source_document_navigation_handler,
+            export_handler=self._drawing_export_handler,
+            parent=self,
+        )
+        dialog.exec()
+        self.refresh()
+
+    def set_drawing_source_document_navigation_handler(self, handler: Any | None) -> None:
+        """Install the composition-owned canonical SLD document activation callback."""
+        if handler is not None and not callable(handler):
+            raise TypeError("drawing source document navigation handler must be callable or None.")
+        self._drawing_source_document_navigation_handler = handler
+        self._open_drawing_source_document.setEnabled(False)
+        if self._drawing_register_table.currentRow() >= 0:
+            self._show_drawing_register_details()
+
+    def set_drawing_export_handler(self, handler: Any | None) -> None:
+        """Install the host-configured, Application-compensated DWG export callback."""
+        if handler is not None and not callable(handler):
+            raise TypeError("drawing export handler must be callable or None.")
+        self._drawing_export_handler = handler
+
+    def open_selected_drawing_source_document(self) -> None:
+        """Navigate only to the exact source document identity recorded by the selected issue."""
+        self._open_drawing_source_document.setEnabled(False)
+        scope = self._current_project_scope()
+        if scope[0] is None or scope[1] is None:
+            self._drawing_register_details.addItem("Cannot open source document: no active project.")
+            return
+        reader = getattr(self._application, "read_drawing_register", None)
+        if not callable(reader) or self._drawing_source_document_navigation_handler is None:
+            self._drawing_register_details.addItem("Canonical source-document navigation is unavailable.")
+            return
+        try:
+            snapshot = reader()
+            if (snapshot.project_id, snapshot.activation_generation) != scope:
+                raise RuntimeError("The active project changed before source-document navigation.")
+            row = self._drawing_register_table.currentRow()
+            item = self._drawing_register_table.item(row, 0) if row >= 0 else None
+            record_id = None if item is None else item.data(Qt.ItemDataRole.UserRole)
+            entry = next((value for value in snapshot.entries if value.record_id == record_id), None)
+            if entry is None:
+                raise RuntimeError("The selected Drawing Register record is no longer available.")
+            document_id = entry.source_document_id
+            if not isinstance(document_id, str) or not document_id.strip():
+                raise RuntimeError("This drawing record does not contain an explicit source_document_id.")
+            if self._current_project_scope() != scope:
+                raise RuntimeError("The active project changed before source-document navigation.")
+            self._drawing_source_document_navigation_handler(scope[0], scope[1], document_id.strip())
+            if self._current_project_scope() != scope:
+                raise RuntimeError("The active project changed during source-document navigation.")
+            self._drawing_register_details.addItem(f"Opened source SLD document: {document_id.strip()}")
+        except Exception as exc:
+            self._drawing_register_details.addItem(f"Could not open source SLD document: {exc}")
+
+    def _show_drawing_register_details(self) -> None:
+        self._open_drawing_source_document.setEnabled(False)
+        self._drawing_register_details.clear()
+        scope = self._current_project_scope()
+        if scope[0] is None or scope[1] is None:
+            self._drawing_register_details.addItem("No active project.")
+            return
+        reader = getattr(self._application, "read_drawing_register", None)
+        if not callable(reader):
+            self._drawing_register_details.addItem("Application Drawing Register read projection is unavailable.")
+            return
+        try:
+            snapshot = reader()
+        except (ApplicationError, RuntimeError, TypeError, ValueError) as exc:
+            self._drawing_register_details.addItem(f"Drawing Register read failed: {exc}")
+            return
+        if (snapshot.project_id, snapshot.activation_generation) != scope:
+            self._drawing_register_details.addItem("The active project changed. Refresh before inspecting this record.")
+            return
+        row = self._drawing_register_table.currentRow()
+        item = self._drawing_register_table.item(row, 0) if row >= 0 else None
+        record_id = None if item is None else item.data(Qt.ItemDataRole.UserRole)
+        entry = next((value for value in snapshot.entries if value.record_id == record_id), None)
+        if entry is None:
+            self._drawing_register_details.addItem("Select a drawing issue to inspect its provenance.")
+            return
+        values = (
+            ("Record identity", entry.record_id),
+            ("Drawing number", entry.drawing_number),
+            ("Title", entry.title),
+            ("Discipline", entry.discipline),
+            ("Revision / issue status", f"{entry.revision} / {entry.status}"),
+            ("Drawing type / format", f"{entry.drawing_type.upper()} / {entry.format.upper()}"),
+            ("Sheet / scale", f"{entry.sheet_size} / {entry.scale}"),
+            ("Source revision", entry.source_revision),
+            ("Source kind", entry.source_kind or "Not recorded"),
+            ("Source ID", entry.source_id or "Not recorded"),
+            ("Source document", entry.source_document_id or "Not recorded"),
+            ("Export identity", entry.export_id),
+            ("Output artifact", entry.output_location),
+            ("Artifact size (bytes)", entry.artifact_size if entry.artifact_size is not None else "Not recorded"),
+            ("SHA-256", entry.artifact_sha256 or "Not recorded"),
+            ("Entity count", entry.entity_count),
+            ("Export backend", entry.backend_id),
+        )
+        self._drawing_register_details.addItems([f"{label}: {value}" for label, value in values])
+        self._open_drawing_source_document.setEnabled(
+            bool(entry.source_document_id) and callable(self._drawing_source_document_navigation_handler)
+        )
+        if not entry.source_document_id:
+            self._drawing_register_details.addItem(
+                "Source navigation unavailable: this record has no explicit source_document_id."
+            )
 
     def _refresh_solver_provider_catalogue(self, query: str) -> None:
         self._provider_details.clear()
@@ -966,7 +1193,7 @@ class LibraryWorkspaceView(QWidget):
 
     def activate_tab(self, tab_id: str) -> None:
         """Select one stable library navigation destination."""
-        indices = {"equipment": 0, "models": 1, "providers": 2, "project": 3}
+        indices = {"equipment": 0, "models": 1, "providers": 2, "project": 3, "drawing_register": 4}
         if tab_id not in indices:
             raise KeyError(f"Unknown library destination: {tab_id!r}")
         self._tabs.setCurrentIndex(indices[tab_id])
