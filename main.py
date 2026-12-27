@@ -722,6 +722,11 @@ def _build_application_impl(
         viewport_preference_store=viewport_preference_store,
     )
     resources["project_workspace_adapter"] = project_workspace_adapter
+    # Drawing Register navigation carries its captured project identity and
+    # activation generation into the canonical document transition boundary.
+    workspace_surface_host.set_drawing_source_document_navigation_handler(
+        project_workspace_adapter.activate_document_for_project
+    )
 
     def _open_comparison_document_for_editing(document_id: str) -> None:
         """Promote the comparison document through canonical workspace activation."""
