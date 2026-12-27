@@ -24962,6 +24962,16 @@ Date: 2026-12-26
 - The `finally` blocks now unconditionally restore the prior Application runtime references and handler-binding snapshots, even if ownership compensation raises unexpectedly.
 - Source commit: `817863c702eee03d94e33c9dcfdd1004ea9921bd`.
 - No parser/import/test/startup/runtime/GUI checks were run; the user's next `py main.py` result is required for acceptance.
+[2026-12-27] CAD-03E/G Drawing Manager GUI and governed export action — Reconciled the Drawing Register workspace contribution onto the latest canonical continuation base. Added the Application read projection/semantic event and governed generic-command guard; added the project-scoped Drawing Manager dialog, Library workspace navigation, exact source-document activation, and canonical Tools → General → CAD Export → Drawing Manager action. Added a metadata form limited to Preliminary/For Review and an export handler that binds DWGExportWorkflow to ApplicationDrawingRegisterAdapter commit plus exact compensation callbacks. The New DWG Export button fails closed unless the host injects a configured workflow. Current composition does not provide the required workflow, ODA executable/backend, reviewed CAD symbol registry or approved SLD/Control projection builders, so export remains disabled. Regression sources added; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/persistence/numerical checks executed.
+
+[2026-12-27] CAD-01 / Madhuri PR #19 regression restoration and snapshot adapter contract correction — Restored all 18 focused DWG regression modules from the source PR onto the current continuation branch. Static compatibility review found that ApplicationDrawingSnapshotAdapter read NetworkReadModel.project_id even though the canonical NetworkReadModel contract has no such field; changed this to an optional-field consistency check while retaining the authoritative active-project, revision and activation-generation fences. Updated atomic-publication regression expectations to match the current no-overwrite contract, and supplied explicit reviewed ControlCoordinateTransform values in Control adapter tests. All tests remain unexecuted; no imports, compilation, CI/workflows, startup, runtime, GUI, ODA or persistence checks were run.
+
+
+## 2026-12-27 — Bootstrap runtime rollback syntax correction
+- Corrected two orphaned `finally:` clauses in `core/application/bootstrap.py` by restoring their intended `try/finally` structure around candidate/previous command-manager ownership rollback.
+- The `finally` blocks now unconditionally restore the prior Application runtime references and handler-binding snapshots, even if ownership compensation raises unexpectedly.
+- Source commit: `817863c702eee03d94e33c9dcfdd1004ea9921bd`.
+- No parser/import/test/startup/runtime/GUI checks were run; the user's next `py main.py` result is required for acceptance.
 
 
 ## 2026-12-27 — Control action-binding update command restoration
