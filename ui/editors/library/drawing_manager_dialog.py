@@ -142,6 +142,14 @@ class DrawingManagerDialog(QDialog):
         try:
             snapshot = self._read_snapshot()
         except (RuntimeError, TypeError, ValueError) as exc:
+            # A project switch between refresh and filtering must not leave
+            # rows from the previous project's snapshot visible as current.
+            self._entries.clear()
+            self._table.setRowCount(0)
+            self._details.clear()
+            self._open_source_button.setEnabled(False)
+            self._remove_button.setEnabled(False)
+            self._scope_label.setText("Project scope unavailable")
             self._status.setText(str(exc))
             return
         query = self._search.text().strip().casefold()
