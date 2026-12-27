@@ -154,6 +154,7 @@ def test_control_adapter_captures_its_own_program_snapshot_and_provenance() -> N
     snapshot = adapter.capture(
         FakeControlApplication(),
         project_id="project-1",
+        coordinate_transform=_control_transform(),
         symbol_profile=SymbolProfile.ANSI_IEEE,
         entity_builder=_control_entity_builder,
     )
@@ -191,6 +192,7 @@ def test_control_adapter_rejects_project_activation_during_capture() -> None:
         adapter.capture(
             application,
             project_id="project-1",
+            coordinate_transform=_control_transform(),
             entity_builder=activate_during_build,
         )
 
@@ -202,5 +204,6 @@ def test_control_adapter_rejects_mismatched_project_identity() -> None:
         ControlProjectionDrawingSnapshotAdapter().capture(
             application,
             project_id="project-1",
+            coordinate_transform=_control_transform(),
             entity_builder=_control_entity_builder,
         )
