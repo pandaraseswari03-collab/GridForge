@@ -2756,6 +2756,26 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - No second Reports editor or result owner is created.
 - Remaining: per-image Studies/Transient/Reports chart/table/plot comparison and authorized GUI acceptance for archive ordinals 7, 20, 22, 23, 27, 29, 31, 45, 48, 51 and 56.
 - Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## GF-MASTER-0177 — CAD Drawing Manager GUI and governed DWG export entry point — SOURCE INTEGRATED, ACCEPTANCE OPEN
+
+- Reconciled the Drawing Register workspace contribution onto the latest canonical continuation baseline; the prior Panda PR #2078 branch was 108 commits behind the then-current continuation and was not merged wholesale.
+- Application read-model/event and generic governed-status protections are integrated with the existing Application command/history boundary.
+- Libraries exposes a Drawing Register workspace; DrawingManagerDialog reads the project-scoped Application projection, supports provenance inspection, exact source SLD navigation, and command-backed removal of non-governed records without deleting the DWG artifact.
+- Added the canonical Tools action under General → CAD Export → Drawing Manager. It opens the same project-scoped manager and reuses the composition-owned source-document activation callback.
+- Added a metadata-only DWG export form and a handler that passes both ApplicationDrawingRegisterAdapter commit and exact compensation callbacks to DWGExportWorkflow. Export status is restricted to Preliminary / For Review.
+- The New DWG Export button is fail-closed unless a host-injected workflow exists. The current composition does not configure the required workflow, ODA backend, reviewed CAD symbol registry, or approved SLD/Control projection builders; production export is therefore not enabled.
+- Remaining: inject and validate the host export workflow/configuration; complete reviewed symbol/projection acceptance; run Application/Qt/export/persistence/recovery tests and engineer GUI journeys; implement authenticated approval/sign-off, multi-page CAD authoring/import, and CAD-to-Panel Design integration.
+- Verification: source fetch-back/static inspection only. Tests were added but not executed. No imports, compilation, CI/workflows, startup, runtime, GUI, ODA, persistence or numerical acceptance is claimed.
+
+## GF-MASTER-0178 — CAD-01 DWG regression restoration and Application snapshot DTO contract — SOURCE CORRECTED, TEST ACCEPTANCE OPEN
+
+- Restored all 18 focused regression modules from Madhuri PR #19 under the canonical `tests/` tree; the current continuation already contains the DWG production modules, optional `ezdxf` extra, ODA backend, symbol catalogue, coordinate transforms, source adapters and workflow.
+- Static review found an invalid field assumption in `ApplicationDrawingSnapshotAdapter.capture_network()`: canonical `NetworkReadModel` does not expose `project_id`. The adapter now checks that field only if a future DTO provides it; active Application project identity, revision and activation-generation fencing remain authoritative.
+- Updated the atomic publication tests to assert the current no-overwrite contract and updated Control snapshot tests to supply explicit fingerprint-reviewed coordinate mappings.
+- The Drawing Manager UI now has a canonical Tools action, project-scoped register dialog, exact source-document navigation, metadata form, and a fail-closed New DWG Export button bound to the Application commit/compensation adapter when a host workflow is injected.
+- Remaining: execute the 18 restored DWG tests and the new UI/adapter tests; configure and validate ODA plus reviewed symbol/projection inputs; complete GUI, persistence, recovery and independent CAD interoperability acceptance.
+- Verification: source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA, persistence or numerical checks were executed.
 | GF-MASTER-0156 | SH-11 / Qt composition | Control workspace focus ownership | `ControlWorkspace` registered a focus sequence ending in an Inspector widget constructed without a parent and mounted later by the shared editor composition | MEDIUM | REMEDIATED — VERIFICATION DEFERRED | Cross-window `QWidget.setTabOrder` registration could emit a Qt warning and leave keyboard traversal inconsistent | Focus order must be assigned only among widgets in the same top-level window; shared-region controls belong to composition-level ordering | Yes |
 
 | GF-MASTER-0157 | SH-11 / Qt composition | Library branch editor layout ownership | `_branch_editor_form` was constructed with `_branch_editor` as parent and then added to a second `QVBoxLayout` on that widget | MEDIUM | REMEDIATED — VERIFICATION DEFERRED | Qt attempted to install a second layout and reparent an already-owned `QFormLayout`, producing both reported layout warnings | Each QWidget must have one top-level layout; nested form layouts must be parentless until inserted exactly once | Yes |
