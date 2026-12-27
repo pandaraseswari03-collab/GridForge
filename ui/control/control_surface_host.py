@@ -226,6 +226,15 @@ class ControlSurfaceHost(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._host)
 
+    def set_drawing_source_document_navigation_handler(self, handler: Any | None) -> None:
+        """Bind canonical project-document activation to the Libraries Drawing Register."""
+        if handler is not None and not callable(handler):
+            raise TypeError("drawing source document navigation handler must be callable or None.")
+        view = self._library_view
+        if view is None:
+            raise RuntimeError("Libraries workspace is not configured.")
+        view.set_drawing_source_document_navigation_handler(handler)
+
     def bind_study_case_panel(self, panel: Any) -> None:
         """Bind Study Case selection and detailed results into the canonical Reports canvas."""
         reports = self._study_reports_view
