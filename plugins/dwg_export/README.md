@@ -206,3 +206,65 @@ approved parser, provenance, trust and reconciliation boundary.
 ### Recovery state transition safeguards
 
 Recovery now rejects COMPLETE and ROLLED_BACK journals before invoking callbacks or touching files. It validates the journal state against the Drawing Register commit/compensation flags and per-drawing publication flags. A completed compensation is durably recorded as RECOVERY_REQUIRED before artifact deletion, allowing rollback to resume after interruption without replaying the compensation callback. A journal with completed compensation cannot be switched back to completion. These safeguards are source-reviewed only; tests and runtime checks remain pending under the source-only restriction.
+
+## Drawing Manager UI integration
+
+The composition root registers **Tools → General → CAD Export → Drawing Manager…**
+through the canonical `UIActionRouter`. The action opens the project-scoped
+Application Drawing Register manager; it does not create a second register,
+write project files directly, or infer source-document identity.
+
+The manager exposes a **New DWG Export…** action only when the host injects a
+configured `dwg_export_workflow` resource. The UI request is immutable and
+limited to one drawing type per issue, with a separate drawing number/revision
+history for SLD and Control. Only `Preliminary` and `For Review` may be
+selected; export publication is not an approval or As-Built transition.
+
+The UI workflow adapter binds `DWGExportWorkflow.execute()` to
+`ApplicationDrawingRegisterAdapter.callbacks()`, supplying both the
+Application commit and exact compensation callbacks. The workflow remains
+responsible for staging/publication and recovery journaling; the Application
+command remains the sole Drawing Register mutation boundary.
+
+The export button intentionally remains disabled when the host has not
+provided a configured workflow. A production host must supply the validated
+ODA backend, reviewed CAD symbol registry, and approved SLD/Control projection
+builders before export can be enabled. The GUI and source wiring are
+source-reviewed only; no Qt runtime, export, ODA, persistence or engineering
+acceptance is claimed here.
+
+The original 18 DWG foundation regression modules from Madhuri PR #19 are
+restored under `tests/` on the current continuation baseline. Two compatibility
+updates reflect the current contracts: the Application network read model is
+not assumed to expose a `project_id` field (project/lifecycle identity and
+activation-generation fencing remain authoritative), and atomic publication
+tests now assert that existing user files are never overwritten. Control
+snapshot tests provide an explicit fingerprint-reviewed coordinate mapping.
+These test sources have not been executed.
+
+## Drawing Manager UI integration
+
+The composition root registers **Tools → General → CAD Export → Drawing Manager…**
+through the canonical `UIActionRouter`. The action opens the project-scoped
+Application Drawing Register manager; it does not create a second register,
+write project files directly, or infer source-document identity.
+
+The manager exposes a **New DWG Export…** action only when the host injects a
+configured `dwg_export_workflow` resource. The UI request is immutable and
+limited to one drawing type per issue, with a separate drawing number/revision
+history for SLD and Control. Only `Preliminary` and `For Review` may be
+selected; export publication is not an approval or As-Built transition.
+
+The UI workflow adapter binds `DWGExportWorkflow.execute()` to
+`ApplicationDrawingRegisterAdapter.callbacks()`, supplying both the
+Application commit and exact compensation callbacks. The workflow remains
+responsible for staging/publication and recovery journaling; the Application
+command remains the sole Drawing Register mutation boundary.
+
+The export button intentionally remains disabled when the host has not
+provided a configured workflow. A production host must supply the validated
+ODA backend, reviewed CAD symbol registry, and approved SLD/Control projection
+builders before export can be enabled. The original 18 DWG regression modules
+from Madhuri PR #19 are restored under `tests/`; the NetworkReadModel adapter
+contract and no-overwrite publication expectations were reconciled to the
+current source. These tests have not been executed.
