@@ -1,3 +1,11 @@
+## 2026-12-27 — CAD Drawing Manager GUI regression coverage (GF-MASTER-0189)
+
+- [x] Add regression source for Libraries workspace launch and project-scope capture.
+- [x] Add stale-row/search, pre-export project-scope, source-navigation and record-removal rejection tests.
+- [x] Remove the duplicate shadowed artifact-preservation test definition.
+- [ ] Execute focused Qt UI tests and complete live project-switch / engineer-journey acceptance in an authorized environment.
+- **Verification:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/persistence checks were run.
+
 ## 2026-12-27 — CAD-03G Drawing Manager action-error invalidation (GF-MASTER-0188)
 
 - [x] Add one shared action-error handler for DWG export, source navigation and register removal.
