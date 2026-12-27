@@ -173,6 +173,8 @@ def test_drawing_manager_dialog_keeps_export_artifact_when_removing_register_rec
 
 
 def test_drawing_manager_export_button_is_fail_closed_without_host_workflow(qapp):
+    from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
+
     application = create_application(Network())
     dialog = DrawingManagerDialog(application)
     assert dialog._export_button.isEnabled() is False
