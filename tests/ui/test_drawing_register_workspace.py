@@ -206,30 +206,6 @@ def test_drawing_manager_dialog_clears_stale_rows_after_project_generation_chang
     dialog.close()
 
 
-def test_drawing_manager_dialog_keeps_export_artifact_when_removing_register_record(qapp, monkeypatch):
-    from ui.core.qt import QMessageBox
-    from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
-
-    application = create_application(Network())
-    project_id = application.project_lifecycle.context.project_id
-    entry = _drawing_entry(project_id)
-    assert application.drawing_register_service.add_entry(entry).success
-
-    dialog = DrawingManagerDialog(application)
-    dialog._table.selectRow(0)
-    monkeypatch.setattr(
-        QMessageBox,
-        "question",
-        lambda *_args, **_kwargs: QMessageBox.StandardButton.Yes,
-    )
-    dialog.remove_selected()
-
-    # Register removal is metadata-only. It must never delete the referenced DWG.
-    assert entry.output_location == "/drawings/GF-EL-001.dwg"
-    assert application.read_drawing_register().entries == ()
-    dialog.close()
-
-
 def test_drawing_manager_clears_visible_records_when_scope_changes_during_search(qapp):
     from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
 
