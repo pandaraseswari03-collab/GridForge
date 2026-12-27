@@ -2759,3 +2759,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Added validation for canonical IDs, expected scalar state, numeric tolerance, unique feedback action IDs, and references to configured action bindings.
 - [x] Added optional serialization/deserialization for feedback bindings so older Control packages without the field remain readable.
 - [ ] Local startup/import and Control readback journey verification remain pending; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CAD-01 — Explicit DWG export host activation — 2026-12-27
+- [x] Add a single composition helper that activates `DWGExportPlugin` through the canonical `EngineeringPluginHost`, builds `DWGExportWorkflow` from the plugin-owned exporter, and compensates plugin activation if plan-builder construction fails.
+- [x] Expose paired opt-in `dwg_export_configuration` and `dwg_plan_builder_factory` arguments through `build_application()` and `main()`; preserve them across application recovery.
+- [x] Keep ordinary startup fail-closed; do not invent ODA paths, symbol definitions, coordinate transforms or engineering projection builders.
+- [ ] Supply and review the production ODA executable and symbol registry.
+- [ ] Implement the approved immutable SLD/Control plan-builder factory with reviewed coordinate mappings and revision-consistent source capture.
+- [ ] Run composition and DWG regression tests, then complete Qt GUI, ODA, persistence, recovery and independent CAD interoperability acceptance.
+- **Verification:** source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI, ODA, persistence, recovery or interoperability checks were run.
