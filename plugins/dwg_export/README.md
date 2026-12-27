@@ -232,3 +232,12 @@ ODA backend, reviewed CAD symbol registry, and approved SLD/Control projection
 builders before export can be enabled. The GUI and source wiring are
 source-reviewed only; no Qt runtime, export, ODA, persistence or engineering
 acceptance is claimed here.
+
+The original 18 DWG foundation regression modules from Madhuri PR #19 are
+restored under `tests/` on the current continuation baseline. Two compatibility
+updates reflect the current contracts: the Application network read model is
+not assumed to expose a `project_id` field (project/lifecycle identity and
+activation-generation fencing remain authoritative), and atomic publication
+tests now assert that existing user files are never overwritten. Control
+snapshot tests provide an explicit fingerprint-reviewed coordinate mapping.
+These test sources have not been executed.
