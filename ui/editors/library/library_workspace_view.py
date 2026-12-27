@@ -67,6 +67,7 @@ class LibraryWorkspaceView(QWidget):
             raise TypeError("tool_activation_handler must be callable or None.")
         self._tool_activation_handler = tool_activation_handler
         self._drawing_source_document_navigation_handler: Any | None = None
+        self._drawing_export_handler: Any | None = None
         self._refreshing_project_inventory = False
         self._event_bus = getattr(application, "event_bus", None)
         self._event_types = (ProjectLoaded, ProjectClosed, ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged, NetworkCommitted, DrawingRegisterChanged)
@@ -538,6 +539,7 @@ class LibraryWorkspaceView(QWidget):
         dialog = DrawingManagerDialog(
             self._application,
             source_document_navigation_handler=self._drawing_source_document_navigation_handler,
+            export_handler=self._drawing_export_handler,
             parent=self,
         )
         dialog.exec()
@@ -551,6 +553,12 @@ class LibraryWorkspaceView(QWidget):
         self._open_drawing_source_document.setEnabled(False)
         if self._drawing_register_table.currentRow() >= 0:
             self._show_drawing_register_details()
+
+    def set_drawing_export_handler(self, handler: Any | None) -> None:
+        """Install the host-configured, Application-compensated DWG export callback."""
+        if handler is not None and not callable(handler):
+            raise TypeError("drawing export handler must be callable or None.")
+        self._drawing_export_handler = handler
 
     def open_selected_drawing_source_document(self) -> None:
         """Navigate only to the exact source document identity recorded by the selected issue."""
