@@ -132,18 +132,26 @@ class DrawingManagerDialog(QDialog):
             raise RuntimeError("Drawing Register scope no longer matches the active project.")
         return snapshot
 
+    def _invalidate_scope(self, message: str) -> None:
+        """Fail closed when the dialog can no longer prove its captured project scope."""
+        self._entries.clear()
+        signals_were_blocked = self._table.blockSignals(True)
+        try:
+            self._table.setRowCount(0)
+        finally:
+            self._table.blockSignals(signals_were_blocked)
+        self._details.clear()
+        self._open_source_button.setEnabled(False)
+        self._remove_button.setEnabled(False)
+        self._export_button.setEnabled(False)
+        self._scope_label.setText("Project scope unavailable")
+        self._status.setText(message)
+
     def refresh(self) -> None:
         try:
             snapshot = self._read_snapshot()
         except (RuntimeError, TypeError, ValueError) as exc:
-            self._entries.clear()
-            self._table.setRowCount(0)
-            self._details.clear()
-            self._open_source_button.setEnabled(False)
-            self._remove_button.setEnabled(False)
-            self._export_button.setEnabled(False)
-            self._scope_label.setText("Project scope unavailable")
-            self._status.setText(str(exc))
+            self._invalidate_scope(str(exc))
             return
         self._scope_label.setText(
             f"Project: {snapshot.project_id}    |    Activation: {snapshot.activation_generation}    |    "
@@ -156,7 +164,7 @@ class DrawingManagerDialog(QDialog):
         try:
             snapshot = self._read_snapshot()
         except (RuntimeError, TypeError, ValueError) as exc:
-            self._status.setText(str(exc))
+            self._invalidate_scope(str(exc))
             return
         query = self._search.text().strip().casefold()
         selected = self._selected_record_id()
@@ -199,6 +207,11 @@ class DrawingManagerDialog(QDialog):
         return value if isinstance(value, str) else None
 
     def _show_selected_details(self) -> None:
+        if self._current_project_scope() != self._project_scope:
+            self._invalidate_scope(
+                "The active project changed. Close and reopen Drawing Manager."
+            )
+            return
         record_id = self._selected_record_id()
         entry = self._entries.get(record_id) if record_id is not None else None
         if entry is None:
@@ -234,12 +247,17 @@ class DrawingManagerDialog(QDialog):
         self._remove_button.setEnabled(entry.status not in _GOVERNED_STATUSES)
 
     def start_export(self) -> None:
-        """Open the metadata form only when a configured export workflow is injected."""
+        """Open export only while the dialog still owns the active project generation."""
         if not callable(self._export_handler):
             self._status.setText(
                 "DWG export is not configured. The host must provide a validated workflow, "
                 "ODA backend and reviewed CAD projection/symbol configuration."
             )
+            return
+        try:
+            self._read_snapshot()
+        except (RuntimeError, TypeError, ValueError) as exc:
+            self._invalidate_scope(str(exc))
             return
         try:
             from ui.plugins.dwg_export_dialog import DWGExportDialog
