@@ -577,6 +577,16 @@ class ControlSurfaceHost(QWidget):
             if isinstance(widget, MapWorkspaceView):
                 widget.set_document(self._sld_document)
 
+    def set_drawing_source_document_navigation_handler(self, handler: Any) -> None:
+        """Route Drawing Register source navigation through the canonical project adapter."""
+        if not callable(handler):
+            raise TypeError("drawing source document navigation handler must be callable.")
+        view = self._library_view
+        setter = getattr(view, "set_drawing_source_document_navigation_handler", None)
+        if not callable(setter):
+            raise RuntimeError("Libraries Drawing Register view is not configured.")
+        setter(handler)
+
     def bind_library_diagnostics(self, widget: QWidget) -> None:
         """Bind an independent Messages/Validation projection to Libraries."""
         editor = self._host.widget("library-editor")
