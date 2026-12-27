@@ -291,6 +291,54 @@ class CTTransientModelChanged(ApplicationEvent):
 
 
 @dataclass(frozen=True)
+class DrawingRegisterChanged(ApplicationEvent):
+    """Semantic fact that the active project's issued Drawing Register changed."""
+
+    def __init__(
+        self,
+        *,
+        operation: str,
+        project_id: str,
+        activation_generation: int,
+        entry_count: int,
+        changed_record_ids: tuple[str, ...],
+        correlation_id: UUID | None = None,
+        causation_id: UUID | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> None:
+        if operation not in {"execute", "undo", "redo"}:
+            raise ValueError("Drawing Register operation must be execute, undo or redo.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("Drawing Register event requires a project identity.")
+        if (
+            isinstance(activation_generation, bool)
+            or not isinstance(activation_generation, int)
+            or activation_generation < 1
+        ):
+            raise ValueError("Drawing Register event requires a positive activation generation.")
+        if isinstance(entry_count, bool) or not isinstance(entry_count, int) or entry_count < 0:
+            raise ValueError("Drawing Register event entry_count must be non-negative.")
+        if not isinstance(changed_record_ids, tuple) or any(
+            not isinstance(value, str) or not value.strip() for value in changed_record_ids
+        ):
+            raise TypeError("changed_record_ids must be a tuple of non-empty record identities.")
+        payload = dict(metadata or {})
+        payload.update({
+            "operation": operation,
+            "project_id": project_id.strip(),
+            "activation_generation": activation_generation,
+            "entry_count": entry_count,
+            "changed_record_ids": tuple(sorted(set(value.strip() for value in changed_record_ids))),
+        })
+        super().__init__(
+            "cad.drawing_register.changed",
+            payload,
+            correlation_id=correlation_id,
+            causation_id=causation_id,
+        )
+
+
+@dataclass(frozen=True)
 class ProtectionChanged(ApplicationEvent):
     """Semantic fact that Application-owned protection read state changed."""
 
@@ -439,7 +487,7 @@ def __getattr__(name: str) -> Any:
 
 __all__ = [
     "ApplicationEvent", "ElementCreated", "ElementRemoved", "ElementUpdated",
-    "TopologyChanged", "NetworkChanged", "SimpleWireConnectionCreated", "SimpleWireConnectionRemoved", "MeasurementChannelChanged", "InstrumentationWiringChanged", "ProtectionChanged", "CTTransientModelChanged", "SLDPresentationChanged", "OperationCompleted",
+    "TopologyChanged", "NetworkChanged", "SimpleWireConnectionCreated", "SimpleWireConnectionRemoved", "MeasurementChannelChanged", "InstrumentationWiringChanged", "DrawingRegisterChanged", "ProtectionChanged", "CTTransientModelChanged", "SLDPresentationChanged", "OperationCompleted",
     "ProtectionTripRequested",
     "ProjectLoaded", "ProjectSaved", "ProjectClosed", "ProjectTransitionFailed", "DraftChanged",
     "StudyCaseCreated", "StudyQueued", "StudyStarted", "StudyCompleted", "StudyFailed", "StudyCancelled", "ValidationChanged",
