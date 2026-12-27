@@ -2767,3 +2767,12 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - The New DWG Export button is fail-closed unless a host-injected workflow exists. The current composition does not configure the required workflow, ODA backend, reviewed CAD symbol registry, or approved SLD/Control projection builders; production export is therefore not enabled.
 - Remaining: inject and validate the host export workflow/configuration; complete reviewed symbol/projection acceptance; run Application/Qt/export/persistence/recovery tests and engineer GUI journeys; implement authenticated approval/sign-off, multi-page CAD authoring/import, and CAD-to-Panel Design integration.
 - Verification: source fetch-back/static inspection only. Tests were added but not executed. No imports, compilation, CI/workflows, startup, runtime, GUI, ODA, persistence or numerical acceptance is claimed.
+
+## GF-MASTER-0178 — CAD-01 DWG regression restoration and Application snapshot DTO contract — SOURCE CORRECTED, TEST ACCEPTANCE OPEN
+
+- Restored all 18 focused regression modules from Madhuri PR #19 under the canonical `tests/` tree; the current continuation already contains the DWG production modules, optional `ezdxf` extra, ODA backend, symbol catalogue, coordinate transforms, source adapters and workflow.
+- Static review found an invalid field assumption in `ApplicationDrawingSnapshotAdapter.capture_network()`: canonical `NetworkReadModel` does not expose `project_id`. The adapter now checks that field only if a future DTO provides it; active Application project identity, revision and activation-generation fencing remain authoritative.
+- Updated the atomic publication tests to assert the current no-overwrite contract and updated Control snapshot tests to supply explicit fingerprint-reviewed coordinate mappings.
+- The Drawing Manager UI now has a canonical Tools action, project-scoped register dialog, exact source-document navigation, metadata form, and a fail-closed New DWG Export button bound to the Application commit/compensation adapter when a host workflow is injected.
+- Remaining: execute the 18 restored DWG tests and the new UI/adapter tests; configure and validate ODA plus reviewed symbol/projection inputs; complete GUI, persistence, recovery and independent CAD interoperability acceptance.
+- Verification: source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA, persistence or numerical checks were executed.
