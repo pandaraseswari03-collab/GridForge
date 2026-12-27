@@ -170,3 +170,15 @@ def test_drawing_manager_dialog_keeps_export_artifact_when_removing_register_rec
     assert entry.output_location == "/drawings/GF-EL-001.dwg"
     assert application.read_drawing_register().entries == ()
     dialog.close()
+
+
+def test_drawing_manager_export_button_is_fail_closed_without_host_workflow(qapp):
+    application = create_application(Network())
+    dialog = DrawingManagerDialog(application)
+    assert dialog._export_button.isEnabled() is False
+    assert "configured workflow" in dialog._export_button.toolTip()
+
+    configured = DrawingManagerDialog(application, export_handler=lambda _request: None)
+    assert configured._export_button.isEnabled() is True
+    dialog.close()
+    configured.close()
