@@ -71,6 +71,15 @@
 - [ ] Verify line/cable conductor impedance and study read-model invalidation after endpoint replacement.
 - **Verification:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
+## 2026-12-27 — CAD Drawing Manager GUI scope hardening (GF-MASTER-0185)
+
+- [x] Keep Drawing Manager reachable from Libraries → Drawing Register and canonical Tools → General → CAD Export action.
+- [x] Clear cached rows/details and disable mutating/navigation/export actions whenever the dialog can no longer prove its captured project ID and activation generation.
+- [x] Revalidate project scope from selection rendering and immediately before starting New DWG Export; stale source-navigation and removal clicks also invalidate the dialog without dispatching an action.
+- [x] Add regression source for workspace-button launch, stale-row invalidation during search, and export scope fencing; remove duplicate shadowed regression definition.
+- [ ] Execute focused Qt UI tests, verify project-switch behavior in a running application, and complete engineer GUI acceptance in an authorized environment.
+- **Verification:** source fetch-back only. Tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/persistence checks were not run. Drawing Manager GUI source is implemented; runtime acceptance remains pending.
+
 ## 2026-12-27 — Incoming PR reconciliation snapshot after CAD integration
 
 - [x] #2082 — merged into the #2022 continuation branch (Drawing Manager, Drawing Register Application/UI path, governed status boundary, restored DWG regression sources).
