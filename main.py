@@ -723,6 +723,24 @@ def _build_application_impl(
     )
     resources["project_workspace_adapter"] = project_workspace_adapter
 
+    def _open_drawing_source_document(
+        project_id: str,
+        activation_generation: int,
+        document_id: str,
+    ) -> None:
+        """Resolve a recorded source identity and activate it through the canonical workspace transaction."""
+        # The adapter verifies project identity, activation generation and
+        # the exact SLDDocument identity before invoking the guarded transition.
+        project_workspace_adapter.activate_document_for_project(
+            project_id,
+            activation_generation,
+            document_id,
+        )
+
+    workspace_surface_host.set_drawing_source_document_navigation_handler(
+        _open_drawing_source_document
+    )
+
     def _open_comparison_document_for_editing(document_id: str) -> None:
         """Promote the comparison document through canonical workspace activation."""
         try:
