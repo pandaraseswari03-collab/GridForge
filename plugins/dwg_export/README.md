@@ -2,6 +2,60 @@
 
 This optional engineering plugin owns CAD drawing plans, validation, symbol definitions, backend adapters, and export orchestration. It implements GridForge's existing `core.plugin_sdk` lifecycle contract; it does not add a plugin manager, command manager, event bus, engineering model, or Core mutation path.
 
+
+## Application Drawing Register acceptance
+
+A DWG becomes a project Drawing Register record only after the workflow has
+published the final artifact. Bind the workflow callbacks to the
+`ApplicationDrawingRegisterAdapter`; do not write `project.json` or mutate
+lifecycle state from the plugin.
+
+```python
+from plugins.dwg_export import ApplicationDrawingRegisterAdapter, DWGExportWorkflow
+
+register_adapter = ApplicationDrawingRegisterAdapter(application)
+commit_register, compensate_register = register_adapter.callbacks()
+
+results = workflow.execute(
+    drawing_types=("sld", "control"),
+    symbol_profile="iec_60617",
+    output_directory=output_directory,
+    file_stem="Plant-Unit-01",
+    document_metadata={
+        "sld": sld_document_metadata,
+        "control": control_document_metadata,
+    },
+    on_published=commit_register,
+    on_publish_rollback=compensate_register,
+)
+```
+
+The workflow embeds each immutable title-block metadata snapshot and export identity in its recovery journal, so a newly constructed adapter can replay exact commit/compensation callbacks after restart without guessing drawing numbers or revisions. The adapter checks active project and activation generation, source revision,
+source kind/document identity, title-block project identity, and the final
+non-empty regular DWG artifact. It submits one reversible
+`SetDrawingRegisterCommand` through `Application.execute()` for all drawings
+in the export. Its callbacks are idempotent by `export_id:drawing_type`, so
+`DWGExportWorkflow.recover_journal()` can safely replay commit or compensation
+after an interrupted publication. Use the same adapter callbacks for explicit
+journal recovery. A new adapter may be created after reopening the same project.
+
+Export is not approval: this adapter permits only `Preliminary` and
+`For Review` statuses. `Approved` and `As Built` require a separate governed
+approval workflow and cannot be assigned by the DWG exporter. The generic
+reversible `SetDrawingRegisterCommand` also fails closed: it cannot promote a
+record into either governed status, nor modify or remove a record already in
+one of those statuses. This prevents callers from bypassing the exporter guard
+by constructing an Application command directly. A dedicated sign-off command
+is intentionally not exposed until GridForge has a trusted authenticated
+principal, project-scoped reviewer capability policy, author/reviewer
+independence evidence and durable append-only approval audit storage. The
+repository's shared user-role/access-control capability remains unimplemented;
+a display name or caller-supplied actor string is not accepted as proof of
+identity or authority. The canonical contract lives in `core.cad.drawing_register`. The Drawing
+Register stores the final artifact path, exact non-zero artifact size and
+SHA-256 digest together with source/export provenance; it does not take
+ownership of CAD file bytes.
+
 ## Plugin activation
 
 `DWGExportPlugin` is activated explicitly through `EngineeringPluginHost`. The host supplies a `DWGExportConfiguration` in `EngineeringPluginContext.services['dwg_export_configuration']`; that configuration must name an installed ODA File Converter executable and an explicit `SymbolRegistry`. There is no default executable, implicit PATH lookup, default reviewed catalogue, or automatic activation. The plugin exposes its configured `DWGExportService` to its caller and releases its references on shutdown. It does not register Application commands or mutate Core.
