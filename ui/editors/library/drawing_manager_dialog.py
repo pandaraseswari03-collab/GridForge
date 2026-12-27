@@ -34,6 +34,7 @@ class DrawingManagerDialog(QDialog):
         application: Any,
         *,
         source_document_navigation_handler: Any | None = None,
+        export_handler: Any | None = None,
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -41,8 +42,11 @@ class DrawingManagerDialog(QDialog):
             raise TypeError("application must expose read_drawing_register().")
         if source_document_navigation_handler is not None and not callable(source_document_navigation_handler):
             raise TypeError("source_document_navigation_handler must be callable or None.")
+        if export_handler is not None and not callable(export_handler):
+            raise TypeError("export_handler must be callable or None.")
         self._application = application
         self._source_document_navigation_handler = source_document_navigation_handler
+        self._export_handler = export_handler
         self._project_scope = self._current_project_scope()
         self._entries: dict[str, Any] = {}
 
@@ -78,11 +82,18 @@ class DrawingManagerDialog(QDialog):
         root.addWidget(self._details, 2)
 
         actions = QHBoxLayout()
+        self._export_button = QPushButton("New DWG Export…", self)
+        self._export_button.setEnabled(callable(self._export_handler) and self._project_scope[0] is not None)
+        if not callable(self._export_handler):
+            self._export_button.setToolTip(
+                "DWG export is unavailable until the host supplies a configured workflow, "
+                "ODA backend and reviewed CAD projection/symbol configuration."
+            )
         self._refresh_button = QPushButton("Refresh", self)
         self._open_source_button = QPushButton("Open Source SLD", self)
         self._remove_button = QPushButton("Remove Record…", self)
         self._close_button = QPushButton("Close", self)
-        for button in (self._refresh_button, self._open_source_button, self._remove_button):
+        for button in (self._export_button, self._refresh_button, self._open_source_button, self._remove_button):
             actions.addWidget(button)
         actions.addStretch(1)
         actions.addWidget(self._close_button)
@@ -94,6 +105,7 @@ class DrawingManagerDialog(QDialog):
 
         self._search.textChanged.connect(self._populate)
         self._table.itemSelectionChanged.connect(self._show_selected_details)
+        self._export_button.clicked.connect(self.start_export)
         self._refresh_button.clicked.connect(self.refresh)
         self._open_source_button.clicked.connect(self.open_selected_source)
         self._remove_button.clicked.connect(self.remove_selected)
@@ -129,6 +141,7 @@ class DrawingManagerDialog(QDialog):
             self._details.clear()
             self._open_source_button.setEnabled(False)
             self._remove_button.setEnabled(False)
+            self._export_button.setEnabled(False)
             self._scope_label.setText("Project scope unavailable")
             self._status.setText(str(exc))
             return
@@ -136,6 +149,7 @@ class DrawingManagerDialog(QDialog):
             f"Project: {snapshot.project_id}    |    Activation: {snapshot.activation_generation}    |    "
             f"Drawing records: {len(snapshot.entries)}"
         )
+        self._export_button.setEnabled(callable(self._export_handler))
         self._populate()
 
     def _populate(self, _query: str = "") -> None:
@@ -218,6 +232,23 @@ class DrawingManagerDialog(QDialog):
             and callable(self._source_document_navigation_handler)
         )
         self._remove_button.setEnabled(entry.status not in _GOVERNED_STATUSES)
+
+    def start_export(self) -> None:
+        """Open the metadata form only when a configured export workflow is injected."""
+        if not callable(self._export_handler):
+            self._status.setText(
+                "DWG export is not configured. The host must provide a validated workflow, "
+                "ODA backend and reviewed CAD projection/symbol configuration."
+            )
+            return
+        try:
+            from ui.plugins.dwg_export_dialog import DWGExportDialog
+            dialog = DWGExportDialog(self._application, self._export_handler, parent=self)
+            if dialog.exec():
+                self._status.setText("DWG export workflow completed; refreshing the Drawing Register.")
+                self.refresh()
+        except Exception as exc:
+            self._status.setText(f"Could not start DWG export: {exc}")
 
     def open_selected_source(self) -> None:
         record_id = self._selected_record_id()
