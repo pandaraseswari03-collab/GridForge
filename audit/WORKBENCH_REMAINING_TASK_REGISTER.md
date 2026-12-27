@@ -2636,3 +2636,15 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Wire new issue/revision creation to the verified DWG export workflow; the dialog deliberately does not fabricate export records or accept caller-authored artifact hashes.
 - [ ] Obtain authorized Qt GUI, project-switch, command-history and persistence acceptance.
 - **Verification:** source fetch-back/static inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime or GUI checks were run. CAD-03H source implementation is present; GUI acceptance remains open.
+
+
+## 2026-12-27 — CAD-03H production composition closure
+- [x] Expose Libraries Drawing Register source-navigation binding through ControlSurfaceHost.
+- [x] Bind the view to ProjectWorkspaceApplicationAdapter.activate_document_for_project from main.py after adapter construction.
+- [x] Preserve exact project ID, activation generation and source_document_id; reuse the canonical document activation transaction and dirty-draft guard.
+- [x] Clear stale Drawing Manager rows/details and disable actions when the captured project generation is no longer active.
+- [x] Add regression source for dialog exact-source navigation, ControlSurfaceHost forwarding and stale project-generation handling.
+- [ ] Execute authorized Qt tests and GUI/project-switch acceptance; no tests or runtime checks were run in this static-only pass.
+- [ ] Implement new issue/revision actions only through the verified DWG export workflow; do not fabricate artifact evidence in the dialog.
+- [ ] Continue multi-page drawing authoring and CAD-to-Panel Design integration after GUI acceptance.
+- **Disposition:** CAD-03H source implementation complete; runtime/GUI acceptance remains open.
