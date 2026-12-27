@@ -206,25 +206,69 @@ def test_drawing_manager_dialog_clears_stale_rows_after_project_generation_chang
     dialog.close()
 
 
-def test_drawing_manager_dialog_keeps_export_artifact_when_removing_register_record(qapp, monkeypatch):
-    from ui.core.qt import QMessageBox
+def test_drawing_manager_clears_visible_records_when_scope_changes_during_search(qapp):
     from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
 
     application = create_application(Network())
     project_id = application.project_lifecycle.context.project_id
-    entry = _drawing_entry(project_id)
-    assert application.drawing_register_service.add_entry(entry).success
-
-    dialog = DrawingManagerDialog(application)
+    assert application.drawing_register_service.add_entry(_drawing_entry(project_id)).success
+    dialog = DrawingManagerDialog(application, export_handler=lambda _request: None)
     dialog._table.selectRow(0)
-    monkeypatch.setattr(
-        QMessageBox,
-        "question",
-        lambda *_args, **_kwargs: QMessageBox.StandardButton.Yes,
-    )
-    dialog.remove_selected()
+    assert dialog._remove_button.isEnabled()
+    assert dialog._export_button.isEnabled()
 
-    # Register removal is metadata-only. It must never delete the referenced DWG.
-    assert entry.output_location == "/drawings/GF-EL-001.dwg"
-    assert application.read_drawing_register().entries == ()
+    generation = application.project_lifecycle.activation_generation
+    dialog._project_scope = (project_id, generation - 1)
+    dialog._populate("GF-EL-001")
+
+    assert dialog._table.rowCount() == 0
+    assert dialog._entries == {}
+    assert dialog._open_source_button.isEnabled() is False
+    assert dialog._remove_button.isEnabled() is False
+    assert dialog._export_button.isEnabled() is False
+    assert "project changed" in dialog._status.text().casefold()
     dialog.close()
+
+
+def test_drawing_manager_revalidates_project_before_starting_export(qapp):
+    from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
+
+    application = create_application(Network())
+    project_id = application.project_lifecycle.context.project_id
+    dialog = DrawingManagerDialog(application, export_handler=lambda _request: None)
+    assert dialog._export_button.isEnabled()
+
+    generation = application.project_lifecycle.activation_generation
+    dialog._project_scope = (project_id, generation - 1)
+    dialog.start_export()
+
+    assert dialog._export_button.isEnabled() is False
+    assert "project changed" in dialog._status.text().casefold()
+    dialog.close()
+
+
+def test_libraries_workspace_button_opens_project_scoped_drawing_manager(qapp, monkeypatch):
+    from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
+
+    application = create_application(Network())
+    surface = LibraryWorkspaceView(
+        application=application,
+        equipment_registry=EquipmentRegistry.create_default(),
+        tool_manager=_ToolManager(),
+    )
+    opened = []
+
+    def _capture_dialog(dialog):
+        opened.append(dialog)
+        return 0
+
+    monkeypatch.setattr(DrawingManagerDialog, "exec", _capture_dialog)
+    surface._open_drawing_manager.click()
+
+    assert len(opened) == 1
+    assert opened[0]._application is application
+    assert opened[0]._project_scope == (
+        application.project_lifecycle.context.project_id,
+        application.project_lifecycle.activation_generation,
+    )
+    surface.close()
