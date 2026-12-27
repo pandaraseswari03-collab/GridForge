@@ -723,6 +723,33 @@ def _build_application_impl(
     )
     resources["project_workspace_adapter"] = project_workspace_adapter
 
+    def _open_drawing_source_document(
+        project_id: str,
+        activation_generation: int,
+        document_id: str,
+    ) -> None:
+        """Resolve a recorded source identity and activate it through the canonical workspace transaction."""
+        # The adapter verifies project identity, activation generation and
+        # the exact SLDDocument identity before invoking the guarded transition.
+        project_workspace_adapter.activate_document_for_project(
+            project_id,
+            activation_generation,
+            document_id,
+        )
+
+    workspace_surface_host.set_drawing_source_document_navigation_handler(
+        _open_drawing_source_document
+    )
+
+    def _configured_dwg_export_handler():
+        workflow = resources.get("dwg_export_workflow")
+        if workflow is None:
+            return None
+        from ui.plugins.dwg_export_actions import create_dwg_export_workflow_handler
+        return create_dwg_export_workflow_handler(workflow, application=gridforge_application)
+
+    workspace_surface_host.set_drawing_export_handler(_configured_dwg_export_handler())
+
     def _open_comparison_document_for_editing(document_id: str) -> None:
         """Promote the comparison document through canonical workspace activation."""
         try:
@@ -1938,6 +1965,19 @@ def _build_application_impl(
         "help.recovery_artifacts": _open_recovery_artifacts,
         "help.about": lambda: QMessageBox.information(window, "About GridForge", "GridForge V2 — power-system engineering platform."),
     })
+
+    def _open_dwg_drawing_manager() -> None:
+        from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
+        dialog = DrawingManagerDialog(
+            gridforge_application,
+            source_document_navigation_handler=_open_drawing_source_document,
+            export_handler=_configured_dwg_export_handler(),
+            parent=window,
+        )
+        dialog.exec()
+
+    from ui.plugins.dwg_export_actions import register_dwg_export_action
+    register_dwg_export_action(action_router, _open_dwg_drawing_manager)
 
     # The action catalog is the sole source of canonical presentation metadata.
     # main.py only composes runtime handlers and compatibility aliases.
