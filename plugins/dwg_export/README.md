@@ -268,3 +268,35 @@ builders before export can be enabled. The original 18 DWG regression modules
 from Madhuri PR #19 are restored under `tests/`; the NetworkReadModel adapter
 contract and no-overwrite publication expectations were reconciled to the
 current source. These tests have not been executed.
+
+
+## Explicit application-host activation contract
+
+DWG export can now be enabled through an explicit, trusted composition API;
+the normal application startup remains fail-closed when no configuration is
+provided. The composition root accepts both:
+
+- a `DWGExportConfiguration` containing the exact ODA executable path and a
+  `SymbolRegistry` whose symbol definitions have review evidence; and
+- a `dwg_plan_builder_factory(application)` callback that returns the
+  `plan_builder(drawing_type, symbol_profile)` callable.
+
+The public entry points are `build_application(...)` and `main(...)` in
+`main.py`. The factory is called only after the canonical Application exists.
+It must bind revision-consistent SLD/Control snapshot providers, explicitly
+reviewed coordinate transforms, and the approved entity builders. The
+composition root does not guess executable paths, symbol mappings, coordinate
+scales/origins, or projection semantics.
+
+Internally, `compose_dwg_export_workflow()` activates `DWGExportPlugin`
+through the existing `EngineeringPluginHost`, then creates
+`DWGExportWorkflow` using the plugin-owned `DWGExportService.export`.
+If plan-builder creation fails, the helper compensates plugin activation
+through that same host. Application shutdown and recovery retain the same
+configuration/factory and use the canonical host lifecycle.
+
+This is an opt-in host integration point, not proof that production CAD inputs
+are already approved. Without both arguments the New DWG Export action remains
+disabled. No default ODA path, example registry, guessed coordinate transform,
+or synthetic engineering projection is installed. Runtime, ODA, GUI, recovery,
+persistence and CAD interoperability acceptance remain outstanding.
