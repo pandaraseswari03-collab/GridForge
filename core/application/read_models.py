@@ -220,6 +220,96 @@ class ElementReadModel:
 
 
 @dataclass(frozen=True, slots=True)
+class DrawingRegisterEntryReadModel:
+    """Detached, immutable Application projection of one issued drawing record."""
+
+    record_id: str
+    project_id: str
+    drawing_type: str
+    drawing_number: str
+    title: str
+    discipline: str
+    revision: str
+    status: str
+    sheet_size: str
+    scale: str
+    export_id: str
+    source_revision: str
+    output_location: str
+    format: str
+    entity_count: int
+    backend_id: str
+    artifact_size: int | None = None
+    artifact_sha256: str | None = None
+    source_kind: str | None = None
+    source_id: str | None = None
+    source_document_id: str | None = None
+
+    def __post_init__(self) -> None:
+        for name in (
+            "record_id", "project_id", "drawing_type", "drawing_number", "title",
+            "discipline", "revision", "status", "sheet_size", "scale", "export_id",
+            "source_revision", "output_location", "format", "backend_id",
+        ):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"DrawingRegisterEntryReadModel.{name} must be non-empty.")
+            object.__setattr__(self, name, value.strip())
+        for name in ("source_kind", "source_id", "source_document_id"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"DrawingRegisterEntryReadModel.{name} must be non-empty or None.")
+            if isinstance(value, str):
+                object.__setattr__(self, name, value.strip())
+        if isinstance(self.entity_count, bool) or not isinstance(self.entity_count, int) or self.entity_count < 0:
+            raise ValueError("DrawingRegisterEntryReadModel.entity_count must be a non-negative integer.")
+        if (self.artifact_size is None) != (self.artifact_sha256 is None):
+            raise ValueError("Drawing Register artifact size and digest must be supplied together.")
+        if self.artifact_size is not None and (
+            isinstance(self.artifact_size, bool) or not isinstance(self.artifact_size, int) or self.artifact_size <= 0
+        ):
+            raise ValueError("Drawing Register artifact size must be a positive integer.")
+        if self.artifact_sha256 is not None and (
+            not isinstance(self.artifact_sha256, str)
+            or len(self.artifact_sha256) != 64
+            or any(char not in "0123456789abcdef" for char in self.artifact_sha256)
+        ):
+            raise ValueError("Drawing Register artifact digest must be lowercase SHA-256 hex.")
+
+
+@dataclass(frozen=True, slots=True)
+class DrawingRegisterReadModel:
+    """Immutable, project- and activation-scoped Drawing Register snapshot."""
+
+    project_id: str
+    activation_generation: int
+    entries: tuple[DrawingRegisterEntryReadModel, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.project_id, str) or not self.project_id.strip():
+            raise ValueError("DrawingRegisterReadModel.project_id must be non-empty.")
+        object.__setattr__(self, "project_id", self.project_id.strip())
+        if (
+            isinstance(self.activation_generation, bool)
+            or not isinstance(self.activation_generation, int)
+            or self.activation_generation < 1
+        ):
+            raise ValueError("DrawingRegisterReadModel.activation_generation must be positive.")
+        if not isinstance(self.entries, tuple) or any(
+            not isinstance(item, DrawingRegisterEntryReadModel) for item in self.entries
+        ):
+            raise TypeError("DrawingRegisterReadModel.entries must contain immutable entry read models.")
+        if any(item.project_id != self.project_id for item in self.entries):
+            raise ValueError("Drawing Register read entries must belong to the snapshot project.")
+        identities = tuple(item.record_id for item in self.entries)
+        if len(identities) != len(set(identities)):
+            raise ValueError("Drawing Register read model contains duplicate record identities.")
+        if identities != tuple(sorted(identities)):
+            raise ValueError("Drawing Register read entries must be deterministically ordered.")
+
+
+
+@dataclass(frozen=True, slots=True)
 class InstrumentationWiringReadModel:
     """Detached, immutable Application projection of project wiring identity.
 
@@ -1453,6 +1543,8 @@ __all__ = [
     "ElementReadModel",
     "EngineeringParameterReadModel",
     "NetworkReadModel",
+    "DrawingRegisterEntryReadModel",
+    "DrawingRegisterReadModel",
     "PhaseDomainEndpointCatalog",
     "SimpleWireReadModel",
     "InstrumentationWiringReadModel",
