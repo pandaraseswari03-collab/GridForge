@@ -26,7 +26,7 @@ class LibraryEditor(QWidget):
         self._navigation.setObjectName("LibraryWorkspaceNavigation")
         self._navigation.setAccessibleName("Engineering library navigation")
         self._navigation.setAccessibleDescription(
-            "Choose Equipment Library, Model Library, Simulation Providers or Project Equipment. "
+            "Choose Equipment Library, Model Library, Simulation Providers, Project Equipment or Drawing Register. "
             "The selected destination is shown in the main Library workspace."
         )
         self._navigation.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -34,6 +34,7 @@ class LibraryEditor(QWidget):
         self._navigation.addItem("Model Library")
         self._navigation.addItem("Simulation Providers")
         self._navigation.addItem("Project Equipment")
+        self._navigation.addItem("Drawing Register")
         self._navigation.setCurrentRow(0)
         explorer.set_widget(self._navigation)
         canvas = EditorRegionFrame("Library Canvas", parent=self)
@@ -73,7 +74,7 @@ class LibraryEditor(QWidget):
         # LibraryEditor owns the visible Explorer navigation. The embedded
         # QTabWidget remains the page stack, but its duplicate tab bar is hidden.
         set_navigation_bar_visible(False)
-        destinations = ("equipment", "models", "providers", "project")
+        destinations = ("equipment", "models", "providers", "project", "drawing_register")
         self._navigation.currentRowChanged.connect(
             lambda index: activate_tab(destinations[index])
             if 0 <= index < len(destinations) else None
