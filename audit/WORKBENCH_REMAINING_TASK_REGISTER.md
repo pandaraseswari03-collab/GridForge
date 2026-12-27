@@ -2596,3 +2596,18 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 
 
 | SH-11 / SLD | Equipment placement alignment | PARTIAL | SnapSystem now aligns grid/free placement to visible Bus/equipment symbol centrelines and edges; object/terminal snaps remain authoritative. | Add viewport-independent tolerance and alignment guide feedback; implement feeder spacing/collision-aware layout; compare against the 57 references and obtain GUI acceptance. | Source fetch-back only; no runtime or GUI verification. |
+
+## 2026-12-27 — CAD-03E/G Drawing Manager GUI and governed export action
+
+- [x] Reconcile the Drawing Register workspace contribution onto the latest canonical continuation base without wholesale-merging the stale PR #2078 branch.
+- [x] Expose the Application-owned Drawing Register read model and semantic change event through the existing Application event path.
+- [x] Keep Approved / As Built status assignment, mutation and removal outside generic reversible Drawing Register commands.
+- [x] Add the project-scoped Drawing Manager dialog with search, provenance inspection, exact source-document navigation and Application-command-backed non-governed record removal.
+- [x] Add Libraries navigation and the canonical Tools → General → CAD Export → Drawing Manager action.
+- [x] Add a project-linked export metadata form with separate SLD/Control drawing identity, revision, sheet, scale and symbol convention inputs.
+- [x] Bind the configured DWG workflow to ApplicationDrawingRegisterAdapter commit and exact compensation callbacks; do not treat export as approval.
+- [x] Fail closed: New DWG Export remains disabled when no host workflow is injected; only Preliminary / For Review statuses can be requested.
+- [ ] Inject and validate the production DWGExportWorkflow, ODA executable/backend, reviewed CAD SymbolRegistry and approved SLD/Control projection builders.
+- [ ] Execute regression tests, Qt interaction journeys, export publication/compensation/recovery, persistence round-trip and engineer GUI acceptance in an authorized environment.
+- [ ] Implement authenticated reviewer identity/authorization, revision-bound append-only approval evidence, governed rework/re-issue, multi-page CAD authoring/import and CAD-to-Panel Design integration.
+- **Verification:** source fetch-back/static inspection only. Tests are present but unexecuted; no imports, compilation, CI/workflows, startup, runtime, GUI, ODA, persistence or numerical checks are claimed.
