@@ -2433,3 +2433,59 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete individual-image comparisons for SLD, Studies/Transient/Reports, Project/Library/Administration and Electrical CAD/Panel Design.
 - [ ] Complete authorized GUI acceptance for the full 54-unique-image set. No GUI/runtime acceptance is claimed.
 - **Verification:** exact GitHub source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## 2026-12-27 — CAD-03E Drawing Register read projection and Libraries workspace
+- [x] Add immutable detached DrawingRegisterEntryReadModel / DrawingRegisterReadModel with active project identity, activation generation, deterministic entry ordering and artifact-integrity provenance.
+- [x] Add Application.read_drawing_register() under the Application execution lock; reject inactive projects and lifecycle/register identity mismatches.
+- [x] Add semantic DrawingRegisterChanged event and publish it through the existing Application event path for command execute, undo and redo.
+- [x] Add read-only Drawing Register tab to Libraries; expose drawing number/title/discipline/revision/status/type/source/format, plus full title-block, source-document, export, artifact location, size and SHA-256 details.
+- [x] Refresh the view from the canonical Application event bus; retain the existing queued widget-thread refresh and explicit subscription disposal lifecycle.
+- [x] Add regression tests for Application read projection, event execute/undo/redo, cross-project read-model rejection, deterministic ordering, workspace navigation and event-driven refresh. Tests are added but not executed.
+- [x] Carry forward the existing command undo/redo, project persistence round-trip, stale prepared-command, DWG commit/replay/compensation, combined SLD/Control, stale revision, approval-state and interrupted-recovery tests; document the Application acceptance and journal-recovery callback contract. All tests remain unexecuted.
+- [ ] Add governed approval/sign-off lifecycle; exported DWG status remains limited to Preliminary / For Review.
+- [x] Add exact source-document navigation from the Drawing Register through ProjectWorkspaceApplicationAdapter.activate_document_for_project(); require the captured project ID, activation generation and exact source_document_id; reject missing, stale, foreign-project and non-SLD identities.
+- [ ] Complete multi-page drawing authoring and CAD-to-Panel Design integration.
+- [ ] Obtain authorized Qt runtime, persistence, user-journey and engineering acceptance.
+- Base: 1c5221a687ce511b108d8e1a6843419efcf4de94.
+- Verification: source fetch-back/static inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## 2026-12-27 — CAD-03F exact source-document navigation
+- [x] Add a read-only Drawing Register action that is enabled only when the selected entry contains an explicit source_document_id and the composition-owned navigation handler is configured.
+- [x] Re-read the Application Drawing Register snapshot at click time; require the same project ID and activation generation as the current Libraries scope and resolve the selected record by stable record_id.
+- [x] Route navigation through ProjectWorkspaceApplicationAdapter.activate_document_for_project(project_id, activation_generation, document_id); validate active Application project, workspace project, activation generation, exact DocumentManager identity, SLDDocument type and document project ownership before the canonical activate_document transaction.
+- [x] Reuse existing dirty-draft guard, Application presentation activation, SLD presentation bridge, rollback and workspace event publication; no direct file opening, duplicate document manager, or source ID/name/path inference.
+- [x] Add regression tests for exact source-document handoff, absent source_document_id, stale activation generation, foreign-project document and non-SLD document rejection. Tests are added but not executed.
+- [ ] Add governed approval/sign-off lifecycle.
+- [ ] Complete multi-page drawing authoring and CAD-to-Panel Design integration.
+- [ ] Obtain authorized Qt runtime, persistence, user-journey and engineering acceptance.
+- Initial implementation base: a0c992c7ef89bc0da64731bd4b6a82bdb72d4cc7; branch reconciled through canonical head d20f77552aba1d744e4e37304f5bdb6443188ebb.
+- Verification: source fetch-back/static inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## 2026-12-27 — CAD-03G-1 governed drawing-status mutation guard
+- [x] Close the generic reversible Application command bypass: reject any newly added or promoted Drawing Register record with status `Approved` or `As Built`.
+- [x] Protect existing `Approved` / `As Built` entries from generic command modification or removal; permit unrelated non-governed register additions only when protected records remain byte-for-value identical.
+- [x] Add regression source for both protected statuses, promotion, removal, metadata mutation and preserving a protected record while adding a separate `For Review` record. Tests are added but not executed.
+- [x] Document that DWG publication is not approval and that generic register replacement cannot bypass the status guard.
+- [ ] Implement authenticated principal identity and project-scoped reviewer capabilities. **BLOCKED:** shared user-role/access-control capability UTIL-011 is not implemented; caller-supplied actor labels are not trusted.
+- [ ] Capture trusted issuer identity at drawing issue and enforce author/reviewer separation.
+- [ ] Add a dedicated non-reversible approval/sign-off Application command with revision-bound evidence and durable append-only audit history; generic reversible commands must never erase or rewrite approval evidence.
+- [ ] Add reviewer/sign-off UI and governed rejection/rework/re-issue transitions.
+- [ ] Verify security, persistence, replay, audit integrity and engineer acceptance when authorized.
+- **Disposition:** CAD-03G is PARTIAL / BLOCKED, not complete. The mutation guard is implemented; authenticated sign-off is not.
+- **Verification:** source fetch-back/static review only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## 2026-12-27 — CAD-03H Drawing Manager GUI
+
+- [x] Add a project-scoped Drawing Manager dialog launched from Libraries > Drawing Register.
+- [x] Present drawing number, title, discipline, revision, status, type and format with live search and a detailed provenance inspector (source document, source revision, export identity, artifact location, size and SHA-256).
+- [x] Re-read the immutable Application Drawing Register read model at refresh and before actions; fence the dialog to its captured project ID and activation generation.
+- [x] Open only the exact recorded SLD source_document_id through the injected canonical project-document navigation callback; do not infer from a path, display name or source_id.
+- [x] Remove only non-governed register records through Application.drawing_register_service.remove_entry(), which dispatches the existing reversible SetDrawingRegisterCommand. Require confirmation and never delete the referenced DWG artifact.
+- [x] Disable generic removal for Approved / As Built records; retain the Application command guard as the final authority.
+- [x] Add Qt regression source for record inspection and command-backed removal. Tests are present but not executed.
+- [ ] Wire new issue/revision creation to the verified DWG export workflow; the dialog deliberately does not fabricate export records or accept caller-authored artifact hashes.
+- [ ] Obtain authorized Qt GUI, project-switch, command-history and persistence acceptance.
+- **Verification:** source fetch-back/static inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime or GUI checks were run. CAD-03H source implementation is present; GUI acceptance remains open.
