@@ -600,6 +600,58 @@ class ProjectWorkspaceApplicationAdapter:
                         f"{type(recovery_error).__name__}: {recovery_error}"
                     )
 
+    def activate_document_for_project(
+        self,
+        project_id: str,
+        activation_generation: int,
+        document_id: str,
+    ) -> ProjectWorkspaceState:
+        """Activate an exact SLD identity only within its captured project generation."""
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if (
+            isinstance(activation_generation, bool)
+            or not isinstance(activation_generation, int)
+            or activation_generation < 1
+        ):
+            raise ValueError("activation_generation must be a positive integer.")
+        if not isinstance(document_id, str) or not document_id.strip():
+            raise ValueError("document_id must be a non-empty string.")
+
+        lifecycle = self._application.project_lifecycle
+        context = lifecycle.context
+        workspace_project = self._lifecycle.project
+        if (
+            lifecycle.state != "ACTIVE"
+            or context is None
+            or context.project_id != project_id
+            or lifecycle.activation_generation != activation_generation
+            or workspace_project is None
+            or workspace_project.project_id != project_id
+        ):
+            raise RuntimeError("Document activation rejected because the project identity or generation is stale.")
+
+        document = self._lifecycle.documents.require(document_id.strip())
+        if (
+            not isinstance(document, SLDDocument)
+            or document.document_type != SLDDocument.DOCUMENT_TYPE
+            or document.project_id != project_id
+        ):
+            raise ValueError("The requested identity is not an SLD document belonging to the active project.")
+
+        # Resolve once more at the transition boundary; project replacement
+        # cannot redirect a stale Library selection into a newly active project.
+        context = lifecycle.context
+        if (
+            lifecycle.state != "ACTIVE"
+            or context is None
+            or context.project_id != project_id
+            or lifecycle.activation_generation != activation_generation
+            or self._lifecycle.project is not workspace_project
+        ):
+            raise RuntimeError("Document activation became stale before the workspace transition.")
+        return self.activate_document(document_id.strip())
+
     def activate_document(
         self,
         document_id: str,
