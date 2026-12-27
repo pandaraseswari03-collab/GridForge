@@ -1,4 +1,12 @@
 
+## GF-MASTER-0180 — CAD Drawing Manager GUI stale-scope hardening — SOURCE CORRECTED, ACCEPTANCE OPEN
+
+- The existing Drawing Manager is exposed from the Libraries Drawing Register page and the canonical Tools → General → CAD Export action; it reads the Application Drawing Register projection and does not own project truth.
+- Corrected a stale-view defect: `_populate()` previously retained cached rows if the project activation generation changed while the dialog remained open. Scope/read failure now clears cached entries, visible rows and details, then disables source navigation, record removal and export actions.
+- Selection-detail rendering now independently verifies the dialog's captured project scope. The New DWG Export action re-reads the Drawing Register snapshot immediately before opening the export dialog, preventing a stale manager instance from starting export against a different active project generation.
+- Added UI regression source for Libraries-button launch, stale-row invalidation during search, and export scope revalidation. Removed a duplicate shadowed test definition.
+- Verification: source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA or persistence checks were executed. Runtime and engineer-journey acceptance remain open.
+
 ## GF-MASTER-0179 — CAD-03H/I multi-page DWG plan and Application Drawing Register DTO reconciliation — SOURCE INTEGRATED, ACCEPTANCE OPEN
 
 - Selectively reconciled Panda PR #2079 after PR #2082 was integrated; did not merge its stale/overlapping branch wholesale.
