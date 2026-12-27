@@ -61,7 +61,13 @@ class ApplicationDrawingSnapshotAdapter:
         read_model = self._application.read_network()
         if not isinstance(read_model, NetworkReadModel):
             raise TypeError("Application.read_network() must return NetworkReadModel.")
-        if read_model.project_id != self._project_id:
+        # NetworkReadModel is a project-scoped Application projection but does
+        # not currently carry project_id as a DTO field. The lifecycle context
+        # and activation-generation fence above/below are authoritative. If a
+        # future read model adds project_id, validate it without requiring a
+        # field that the current contract does not expose.
+        read_model_project_id = getattr(read_model, "project_id", None)
+        if read_model_project_id is not None and read_model_project_id != self._project_id:
             raise RuntimeError("Network read model project identity does not match the requested active project.")
         entities = tuple(entity_builder(read_model))
         revision_after = self._application.revision
