@@ -22,10 +22,9 @@ from core.application.services.sld_service import SLDService
 from core.plugin_sdk import EngineeringPluginHost
 from plugins.dwg_export import (
     DWGExportConfiguration,
-    DWGExportPlugin,
-    DWGExportWorkflow,
     DrawingPlan,
     SymbolProfile,
+    compose_dwg_export_workflow,
 )
 from plugins.motor_dynamics.plugin import MotorDynamicsPlugin
 from plugins.generator_dynamics.solver_plugin import GeneratorSolverProviderPlugin
@@ -408,16 +407,6 @@ def _build_application_impl(
     # its existing Application-owned registration adapter; no services are cloned.
     engineering_plugin_host = EngineeringPluginHost(gridforge_application)
     resources["engineering_plugin_host"] = engineering_plugin_host
-    if dwg_export_configuration is not None:
-        # DWG export is opt-in. The caller supplies the exact ODA executable and
-        # reviewed SymbolRegistry; no path, catalogue or coordinate mapping is
-        # inferred by the composition root.
-        dwg_export_plugin = DWGExportPlugin()
-        engineering_plugin_host.activate(
-            dwg_export_plugin,
-            services={"dwg_export_configuration": dwg_export_configuration},
-        )
-        resources["dwg_export_plugin"] = dwg_export_plugin
     motor_dynamics_plugin = MotorDynamicsPlugin()
     engineering_plugin_host.activate(
         motor_dynamics_plugin,
@@ -775,16 +764,17 @@ def _build_application_impl(
     )
 
     if dwg_export_configuration is not None:
-        dwg_export_plugin = resources.get("dwg_export_plugin")
-        if not isinstance(dwg_export_plugin, DWGExportPlugin):
-            raise RuntimeError("Configured DWG export plugin was not activated by the engineering host.")
-        plan_builder = dwg_plan_builder_factory(gridforge_application)
-        if not callable(plan_builder):
-            raise TypeError("dwg_plan_builder_factory must return a callable plan builder.")
-        resources["dwg_export_workflow"] = DWGExportWorkflow(
-            plan_builder,
-            dwg_export_plugin.export_service.export,
+        # This is an explicit trusted in-process plugin activation. The factory
+        # must bind approved immutable SLD/Control snapshot providers and
+        # reviewed coordinate/entity mappings; none are inferred here.
+        dwg_export_plugin, dwg_export_workflow = compose_dwg_export_workflow(
+            engineering_plugin_host,
+            application=gridforge_application,
+            configuration=dwg_export_configuration,
+            plan_builder_factory=dwg_plan_builder_factory,
         )
+        resources["dwg_export_plugin"] = dwg_export_plugin
+        resources["dwg_export_workflow"] = dwg_export_workflow
 
     def _configured_dwg_export_handler():
         workflow = resources.get("dwg_export_workflow")
